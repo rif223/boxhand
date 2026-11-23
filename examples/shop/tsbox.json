@@ -1,0 +1,33 @@
+{
+  "name": "shop",
+  "boxes": {
+    "orders": {
+      "driver": "dev",
+      "limits": { "memory": "192Mi", "cpu": 0.25, "pids": 32 },
+      "restart": "on-failure:5",
+      "sdks": { "kv": {}, "log": {} },
+      "scripts": {
+        "generator": { "entry": "src/orders.ts" }
+      }
+    },
+    "mailer": {
+      "driver": "dev",
+      "limits": { "memory": "192Mi", "cpu": 0.1, "pids": 16 },
+      "restart": "on-failure:5",
+      "sdks": { "log": {} },
+      "scripts": {
+        "send": { "entry": "src/mailer.ts" }
+      }
+    },
+    "reports": {
+      "driver": "dev",
+      "limits": { "memory": "256Mi", "cpu": 0.2, "pids": 32 },
+      "restart": "on-failure:3",
+      "sdks": { "kv": {}, "log": {} },
+      "scripts": {
+        "summary": { "entry": "src/summary.ts" },
+        "cleanup": { "entry": "src/cleanup.ts", "restart": "always" }
+      }
+    }
+  }
+}

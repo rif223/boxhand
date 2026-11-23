@@ -1,0 +1,15 @@
+{
+  "name": "demo",
+  "boxes": {
+    "worker": {
+      "driver": "dev",
+      "limits": { "memory": "256Mi", "cpu": 0.5, "pids": 64 },
+      "restart": "on-failure:5",
+      "sdks": { "kv": {}, "log": {} },
+      "scripts": {
+        "ticker": { "entry": "src/ticker.ts" },
+        "flaky": { "entry": "src/flaky.ts", "restart": "always" }
+      }
+    }
+  }
+}

@@ -1,0 +1,463 @@
+/* Surfaces: page, panels and lines, close to the agreed draft (near black, fine lines, one green accent). */
+:root {
+	--bh-bg: #f6f6f7;
+	--bh-panel: #ffffff;
+	--bh-panel-2: #f3f3f5;
+	--bh-line: #e7e7ea;
+	--bh-line-2: #dadade;
+	--bh-hover: #f4f4f6;
+	--bh-text: #111114;
+	--bh-muted: #6b6b76;
+	--bh-faint: #a0a0aa;
+	--bh-ok: #16a34a;
+	--bh-warn: #d97706;
+	--bh-bad: #dc2626;
+	--bh-code-bg: #fafafb;
+	--cm-keyword: #7c3aed;
+	--cm-string: #15803d;
+	--cm-number: #b45309;
+	--cm-property: #1d4ed8;
+	--cm-function: #be185d;
+	--cm-type: #0e7490;
+}
+[data-mantine-color-scheme='dark'] {
+	--bh-bg: #09090b;
+	--bh-panel: #111114;
+	--bh-panel-2: #17171b;
+	--bh-line: #23232a;
+	--bh-line-2: #2e2e36;
+	--bh-hover: #1b1b20;
+	--bh-text: #ededf0;
+	--bh-muted: #8a8a96;
+	--bh-faint: #5c5c66;
+	--bh-ok: #22c55e;
+	--bh-warn: #f59e0b;
+	--bh-bad: #ef4444;
+	--bh-code-bg: #0c0c0e;
+	--cm-keyword: #c4b5fd;
+	--cm-string: #86efac;
+	--cm-number: #fcd34d;
+	--cm-property: #93c5fd;
+	--cm-function: #f9a8d4;
+	--cm-type: #67e8f9;
+}
+:root,
+[data-mantine-color-scheme] {
+	--mantine-color-body: var(--bh-bg);
+	--mantine-color-text: var(--bh-text);
+	--mantine-color-dimmed: var(--bh-muted);
+	--mantine-color-default-border: var(--bh-line);
+	--mantine-color-default-hover: var(--bh-hover);
+}
+[data-mantine-color-scheme='dark'] {
+	--mantine-color-default: var(--bh-panel);
+}
+body {
+	background: var(--bh-bg);
+	-webkit-font-smoothing: antialiased;
+	font-variant-numeric: tabular-nums;
+}
+.mantine-Paper-root {
+	background: var(--bh-panel);
+}
+.mantine-Modal-content,
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown,
+.mantine-Combobox-dropdown,
+.mantine-Spotlight-content {
+	background: var(--bh-panel);
+	border: 1px solid var(--bh-line-2);
+}
+.mantine-Modal-header {
+	background: var(--bh-panel);
+}
+.mantine-Input-input {
+	background: var(--bh-panel);
+	border-color: var(--bh-line-2);
+}
+.mantine-AppShell-navbar {
+	background: var(--bh-bg);
+	border-color: var(--bh-line);
+}
+.mantine-AppShell-header {
+	background: var(--bh-bg);
+	border-color: var(--bh-line);
+}
+
+/* Tables: no grid, faint header, hover row, actions only on hover. */
+.bh-table thead th {
+	font-weight: 500;
+	font-size: 12px;
+	color: var(--bh-faint);
+	border-bottom: 1px solid var(--bh-line) !important;
+}
+.bh-table td,
+.bh-table th {
+	white-space: nowrap;
+	border-color: var(--bh-line) !important;
+}
+.bh-table tbody tr.bh-group td {
+	background: var(--bh-panel-2);
+	color: var(--bh-muted);
+}
+.bh-table tbody tr:not(.bh-group):hover td {
+	background: var(--bh-hover);
+}
+.bh-acts {
+	opacity: 0;
+	transition: opacity 0.12s;
+}
+tr:hover .bh-acts,
+tr:focus-within .bh-acts,
+.bh-acts:focus-within {
+	opacity: 1;
+}
+@media (hover: none) {
+	.bh-acts {
+		opacity: 1;
+	}
+}
+
+.bh-pre {
+	font-family: var(--mantine-font-family-monospace);
+	font-size: 11.5px;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	word-break: break-word;
+	overflow: auto;
+	padding: 10px 12px;
+	border-radius: var(--mantine-radius-md);
+	background: var(--bh-code-bg);
+	border: 1px solid var(--bh-line);
+}
+.bh-mono {
+	font-family: var(--mantine-font-family-monospace);
+}
+@keyframes bh-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+.bh-pulse {
+	animation: bh-pulse 1.2s ease-in-out infinite;
+}
+.bh-row-click {
+	cursor: pointer;
+}
+.bh-tabs-scroll {
+	min-height: 0;
+	flex: 1;
+	overflow: auto;
+}
+.bh-log-row:hover {
+	background: var(--bh-hover);
+}
+.bh-diff-add {
+	background: color-mix(in srgb, var(--bh-ok) 16%, transparent);
+}
+.bh-diff-del {
+	background: color-mix(in srgb, var(--bh-bad) 16%, transparent);
+}
+.bh-file {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	border-radius: var(--mantine-radius-sm);
+	font-size: 13px;
+	text-align: left;
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+}
+.bh-file:hover {
+	background: var(--bh-hover);
+}
+.bh-file[data-active] {
+	background: var(--mantine-primary-color-light);
+	color: var(--mantine-primary-color-light-color);
+}
+
+/* Sidebar */
+.bh-env {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--bh-line);
+	background: var(--bh-panel);
+}
+.bh-env:hover {
+	border-color: var(--bh-line-2);
+}
+.bh-search {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 8px;
+	height: 32px;
+	padding: 0 10px;
+	border-radius: 8px;
+	border: 1px solid var(--bh-line);
+	color: var(--bh-muted);
+	background: transparent;
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+.bh-search:hover {
+	color: var(--bh-text);
+	border-color: var(--bh-line-2);
+}
+.bh-nav {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	color: var(--bh-muted);
+	text-decoration: none;
+	font-size: 13px;
+}
+.bh-nav:hover {
+	color: var(--bh-text);
+	background: var(--bh-hover);
+}
+.bh-nav[data-active] {
+	color: var(--bh-text);
+	background: var(--bh-hover);
+	font-weight: 500;
+}
+.bh-nav[data-active] svg {
+	color: var(--mantine-primary-color-filled);
+}
+.bh-nav-mini {
+	justify-content: center;
+	padding: 8px;
+}
+
+/* Status: a colored dot and plain text. */
+.bh-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+/* Dashboard: four key figures, the environments, then two columns of panels (like Arcane). */
+.bh-dash {
+	container: bh-dash / inline-size;
+}
+.bh-kpis {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bh-dash-grid {
+	display: grid;
+	gap: 16px;
+	grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+	grid-template-areas: 'att kv' 'act sch';
+}
+.bh-dash-grid:not(:has(.bh-dash-kv)) {
+	grid-template-areas: 'att sch' 'act sch';
+}
+.bh-dash-row:hover {
+	background: var(--bh-hover);
+}
+@container bh-dash (max-width: 560px) {
+	.bh-kpis {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container bh-dash (max-width: 600px) {
+	.bh-dash-grid,
+	.bh-dash-grid:not(:has(.bh-dash-kv)) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'att' 'act' 'sch' 'kv';
+	}
+}
+/* The bright green needs dark text on filled controls. */
+[style*="--button-bg: var(--mantine-color-brand-filled)"],
+[style*="--button-bg: var(--mantine-primary-color-filled)"],
+[style*="--ai-bg: var(--mantine-primary-color-filled)"],
+[style*="--ai-bg: var(--mantine-color-brand-filled)"],
+[style*="--badge-bg: var(--mantine-color-brand-filled)"] {
+	--button-color: #04130c !important;
+	--ai-color: #04130c !important;
+	--badge-color: #04130c !important;
+}
+.mantine-Tabs-tab[data-active][data-variant="pills"],
+.mantine-Tabs-tab[data-active] .mantine-Tabs-tabSection {
+	color: inherit;
+}
+.mantine-Button-root[data-variant="filled"]:not([style*="--button-bg"]):not([data-disabled]):not(:disabled),
+.mantine-ActionIcon-root[data-variant="filled"]:not([style*="--ai-bg"]):not([data-disabled]):not(:disabled) {
+	--button-color: #04130c !important;
+	--ai-color: #04130c !important;
+}
+
+/* Pages fill the window; long lists scroll inside their panel, the page itself does not. */
+.bh-page {
+	display: flex;
+	flex-direction: column;
+	height: calc(100dvh - 48px);
+	min-height: 0;
+}
+.bh-page > * {
+	flex-shrink: 0;
+}
+.bh-page > .bh-fill,
+.bh-col > .bh-fill {
+	flex: 1 1 0;
+	min-height: 0;
+	overflow: auto;
+}
+.bh-col {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1 1 0;
+}
+.bh-col > * {
+	flex-shrink: 0;
+}
+.bh-fill thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--bh-panel);
+}
+@media (max-width: 48em) {
+	.bh-page {
+		height: auto;
+	}
+	.bh-page > .bh-fill,
+	.bh-col > .bh-fill {
+		overflow: visible;
+		flex: none;
+	}
+}
+
+/* Tables never scroll sideways: less important columns step aside when their panel gets narrow. */
+.bh-cq {
+	container-type: inline-size;
+}
+.bh-table {
+	table-layout: auto;
+	width: 100%;
+}
+.bh-table td,
+.bh-table th {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.bh-table td:has(.bh-acts),
+.bh-table td:has(> .mantine-Checkbox-root),
+.bh-table th:has(> .mantine-Checkbox-root) {
+	max-width: none;
+	width: 1%;
+}
+@container (max-width: 900px) {
+	.bh-t-dash tr > :nth-child(5),
+	.bh-t-proj[data-cb='1'] tr > :is(:nth-child(8), :nth-child(9), :nth-child(10)),
+	.bh-t-proj[data-cb='0'] tr > :is(:nth-child(7), :nth-child(8), :nth-child(9)),
+	.bh-t-act tr > :is(:nth-child(5), :nth-child(6)),
+	.bh-t-sched tr > :nth-child(4),
+	.bh-t-store tr > :nth-child(3),
+	.bh-t-tok tr > :is(:nth-child(3), :nth-child(4)) {
+		display: none;
+	}
+}
+@container (max-width: 700px) {
+	.bh-t-dash tr > :nth-child(3),
+	.bh-t-proj[data-cb='1'] tr > :is(:nth-child(3), :nth-child(5)),
+	.bh-t-proj[data-cb='0'] tr > :is(:nth-child(2), :nth-child(4)),
+	.bh-t-ev tr > :nth-child(4),
+	.bh-t-act tr > :nth-child(4),
+	.bh-t-sched tr > :nth-child(5),
+	.bh-t-store tr > :is(:nth-child(2), :nth-child(6)),
+	.bh-t-envm tr > :is(:nth-child(3), :nth-child(4)),
+	.bh-t-ntf tr > :is(:nth-child(3), :nth-child(4)),
+	.bh-t-usr tr > :nth-child(4),
+	.bh-t-tok tr > :nth-child(5) {
+		display: none;
+	}
+}
+@container (max-width: 420px) {
+	.bh-t-dash tr > :nth-child(4),
+	.bh-t-ev tr > :nth-child(1) {
+		display: none;
+	}
+}
+
+/* Settings tabs: icons only when the row gets narrow. */
+@container (max-width: 820px) {
+	.bh-settabs .mantine-Tabs-tabLabel {
+		display: none;
+	}
+	.bh-settabs .mantine-Tabs-tabSection {
+		margin: 0;
+	}
+}
+
+/* The name column gets the most room. */
+.bh-t-proj[data-cb='1'] tr > :nth-child(2),
+.bh-t-proj[data-cb='0'] tr > :nth-child(1),
+.bh-t-dash tr > :nth-child(1),
+.bh-t-store tr > :nth-child(1),
+.bh-t-sched tr > :nth-child(1),
+.bh-t-act tr > :nth-child(3),
+.bh-t-ev tr > :nth-child(2),
+.bh-t-envm tr > :nth-child(2),
+.bh-t-ntf tr > :nth-child(1),
+.bh-t-usr tr > :nth-child(1),
+.bh-t-tok tr > :nth-child(1) {
+	width: 34%;
+	max-width: 0;
+	min-width: 150px;
+}
+.bh-table tr.bh-group td {
+	max-width: 0;
+	overflow: hidden;
+}
+/* The project table has the driver column too: the RAM limit and the trend give way first. */
+@container (max-width: 1250px) {
+	.bh-ram-limit {
+		display: none;
+	}
+}
+@container (max-width: 1100px) {
+	.bh-t-proj[data-cb='1'] tr > :nth-child(10),
+	.bh-t-proj[data-cb='0'] tr > :nth-child(9) {
+		display: none;
+	}
+}
+@container (max-width: 700px) {
+	.bh-table td,
+	.bh-table th {
+		padding-inline: 8px !important;
+	}
+}
+
+/* Dialog tables: scripts of a box, boxes defined in a project file. */
+@container (max-width: 760px) {
+	.bh-t-scr tr > :is(:nth-child(5), :nth-child(6)),
+	.bh-t-def tr > :is(:nth-child(4), :nth-child(5)) {
+		display: none;
+	}
+}
+@container (max-width: 520px) {
+	.bh-t-scr tr > :is(:nth-child(3), :nth-child(4)),
+	.bh-t-def tr > :nth-child(3) {
+		display: none;
+	}
+}
+.bh-t-scr tr > :nth-child(8) {
+	white-space: normal;
+}

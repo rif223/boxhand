@@ -1,0 +1,12 @@
+bin/
+*.exe
+*.exe~
+
+# Secrets and runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+activity.jsonl

@@ -1,0 +1,33 @@
+{
+  "name": "monitoring",
+  "boxes": {
+    "heartbeat": {
+      "driver": "dev",
+      "limits": { "memory": "192Mi", "cpu": 0.1, "pids": 16 },
+      "restart": "on-failure:5",
+      "sdks": { "kv": {}, "log": {} },
+      "scripts": {
+        "ping": { "entry": "src/ping.ts" }
+      }
+    },
+    "checks": {
+      "driver": "dev",
+      "limits": { "memory": "256Mi", "cpu": 0.25, "pids": 32 },
+      "restart": "on-failure:5",
+      "sdks": { "log": {} },
+      "scripts": {
+        "disk": { "entry": "src/disk.ts" },
+        "latency": { "entry": "src/latency.ts" }
+      }
+    },
+    "migrate": {
+      "driver": "dev",
+      "limits": { "memory": "192Mi", "cpu": 0.1, "pids": 16 },
+      "restart": "no",
+      "sdks": { "log": {} },
+      "scripts": {
+        "once": { "entry": "src/migrate.ts" }
+      }
+    }
+  }
+}
