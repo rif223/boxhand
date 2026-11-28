@@ -1,6 +1,6 @@
 // Everything about one box, shown in a large dialog on the projects page.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActionIcon, Anchor, Badge, Box, Group, Paper, SimpleGrid, Stack, Table, Tabs, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Badge, Box, Button, Group, Paper, SimpleGrid, Stack, Table, Tabs, Text, Title, Tooltip } from '@mantine/core';
 import { api, subscribe, ApiError, type Inspect, type Project, type TsboxEvent } from '../lib/api';
 import { act, actCli, app, eventPath, useApp } from '../lib/state';
 import { ask } from '../lib/dialogs';
@@ -11,6 +11,9 @@ import { belongsTo, scriptFiles } from '../lib/boxfiles';
 import { httpHosts } from '../lib/hosts';
 import { BoxSites, type Discardable } from './BoxSites';
 import { BoxLimits } from './BoxLimits';
+import { BoxUpdate } from './BoxUpdate';
+import { EmitDialog } from './EmitDialog';
+import { BoxScriptDialog } from './BoxScriptDialog';
 import { BoxActions } from './BoxActions';
 import { LogViewer } from './LogViewer';
 import { EventList } from './EventList';
@@ -43,6 +46,8 @@ const BoxDetails = forwardRef<
 	const [sitesDirty, setSitesDirty] = useState(false);
 	const [limitsDirty, setLimitsDirty] = useState(false);
 	const [upping, setUpping] = useState(false);
+	const [emitOpen, setEmitOpen] = useState(false);
+	const [openScript, setOpenScript] = useState<string | null>(null);
 	const sites = useRef<Discardable>(null);
 	const limits = useRef<Discardable>(null);
 	const now = useNow();
@@ -183,8 +188,10 @@ const BoxDetails = forwardRef<
 			canEditSites = false;
 		}
 	}
-	// The limits tab only exists for boxes of an editable project; a link to it falls back to the overview.
-	const shownTab: Tab = tab === 'limits' && !canEditSites ? 'overview' : tab;
+	// Boxes of an editable project change their limits in tsbox.json; all others in place (tsbox update).
+	const showLimits = canEditSites || a.canEdit;
+	const shownTab: Tab = tab === 'limits' && !showLimits ? 'overview' : tab;
+	const hasInbox = (spec?.sdks ?? []).some((s: { name: string }) => s.name === 'inbox');
 	const meta = [project ? `${t('projects.col.project')} ${project.name}` : '', box.state === 'running' ? t('box.runningFor', { t: since(box.started, now) }) : ''].filter(Boolean).join(' · ');
 
 	return (
@@ -200,8 +207,19 @@ const BoxDetails = forwardRef<
 						{meta}
 					</Text>
 				</>,
-				a.canEdit && <BoxActions box={box} onChange={() => (load(), onChange?.())} />
+				a.canEdit && (
+					<Group gap={6}>
+						{hasInbox && box.state === 'running' && (
+							<Button size="xs" variant="default" leftSection={<Icon name="send" size={14} />} onClick={() => setEmitOpen(true)}>
+								{t('emit.button')}
+							</Button>
+						)}
+						<BoxActions box={box} onChange={() => (load(), onChange?.())} />
+					</Group>
+				)
 			)}
+			<BoxScriptDialog box={box.name} script={openScript} onClose={() => setOpenScript(null)} onUpdated={() => (load(), onChange?.())} />
+			<EmitDialog box={box.name} scripts={box.scripts.map((s) => s.name)} open={emitOpen} onClose={() => setEmitOpen(false)} />
 			{box.error && (
 				<Text px="lg" size="xs" ff="monospace" c={box.state === 'quarantined' ? 'dimmed' : toneVar('bad')}>
 					{txDetail(box.error)}
@@ -216,7 +234,7 @@ const BoxDetails = forwardRef<
 						{t('box.tab.sites')}
 						{sitesDirty && <DirtyDot />}
 					</Tabs.Tab>
-					{canEditSites && (
+					{showLimits && (
 						<Tabs.Tab value="limits">
 							{t('box.tab.limits')}
 							{limitsDirty && <DirtyDot />}
@@ -310,6 +328,14 @@ const BoxDetails = forwardRef<
 														{project && myScripts[s.name] ? `${myScripts[s.name]} · ` : ''}
 														{s.sha256.slice(0, 12)}
 													</Text>
+													{!project && a.canEdit && (
+														<Anchor component="button" size="xs" onClick={() => setOpenScript(s.name)}>
+															<Group gap={4}>
+																<Icon name="code" size={12} />
+																{t('box.openScript')}
+															</Group>
+														</Anchor>
+													)}
 													{project && a.canEdit && (
 														<Anchor
 															component="button"
@@ -325,6 +351,11 @@ const BoxDetails = forwardRef<
 												</Table.Td>
 												<Table.Td>
 													<StateBadge state={s.state} />
+													{!!s.droppedLogLines && (
+														<Text size="xs" c={toneVar('warn')} mt={2}>
+															{t('box.droppedLines', { n: s.droppedLogLines })}
+														</Text>
+													)}
 												</Table.Td>
 												<Table.Td>{m ? cores(m.cpuCores) : '–'}</Table.Td>
 												<Table.Td>{m ? bytes(m.rss) : '–'}</Table.Td>
@@ -458,9 +489,13 @@ const BoxDetails = forwardRef<
 						</Paper>
 					)}
 				</Box>
-				{canEditSites && (
+				{showLimits && (
 					<Box className="bh-tabs-scroll" px="lg" py="md" style={{ display: shownTab === 'limits' ? undefined : 'none' }}>
-						<BoxLimits ref={limits} onDirty={setLimitsDirty} content={project?.content} boxKey={boxKey} spec={box.state === 'running' ? spec : null} busy={upping} onSave={saveFile} />
+						{canEditSites ? (
+							<BoxLimits ref={limits} onDirty={setLimitsDirty} content={project?.content} boxKey={boxKey} spec={box.state === 'running' ? spec : null} busy={upping} onSave={saveFile} />
+						) : (
+							<BoxUpdate ref={limits} box={box} onDirty={setLimitsDirty} onDone={() => (load(), onChange?.())} />
+						)}
 					</Box>
 				)}
 

@@ -49,6 +49,11 @@ export function EventList({ events, showBox = true }: { events: TsboxEvent[]; sh
 									{txDetail(e.detail || e.exit?.detail || '')}
 								</Text>
 							)}
+							{e.payload !== undefined && (
+								<Text size="xs" ff="monospace" mt={4} style={{ wordBreak: 'break-all' }}>
+									{JSON.stringify(e.payload)}
+								</Text>
+							)}
 						</div>
 						<Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
 							{dateTime(e.at)}

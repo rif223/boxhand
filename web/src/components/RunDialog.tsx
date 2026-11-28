@@ -22,6 +22,7 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const [rm, setRm] = useState(false);
 	const [driver, setDriver] = useState('');
 	const [hostsText, setHostsText] = useState('');
+	const [cronText, setCronText] = useState('');
 	const [selected, setSelected] = useState<string[]>(['log']);
 	const [sdks, setSdks] = useState<SDK[]>([]);
 	const [busy, setBusy] = useState(false);
@@ -48,15 +49,17 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const hostParts = hostsText.split(/[\s,]+/).filter(Boolean);
 	const hosts = [...new Set(hostParts.map(normalizeHost).filter((h): h is string => !!h))];
 	const wrong = hostParts.find((h) => !normalizeHost(h));
+	const cron = selected.includes('cron') ? cronText.split('\n').map((l) => l.trim()).filter(Boolean) : [];
+	const cronError = selected.includes('cron') && cron.length === 0 ? t('run.cronNeedsSchedule') : null;
 	const hostsError = wrong ? t('run.hostsInvalid', { host: wrong }) : selected.includes('http') && hosts.length === 0 ? t('run.httpNeedsHost') : null;
 
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
-		if (hostsError) return;
+		if (hostsError || cronError) return;
 		setBusy(true);
 		setOutput(null);
 		const r = await actCli(t('run.started'), () =>
-			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, sdks: selected, hosts })
+			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, sdks: selected, hosts, cron })
 		);
 		setBusy(false);
 		if (!r) return;
@@ -111,6 +114,9 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 						</Chip.Group>
 					</div>
 					<TextInput label={t('sites.title')} classNames={{ input: 'bh-mono' }} spellCheck={false} value={hostsText} onChange={(e) => setHostsText(e.currentTarget.value)} placeholder="api.example.com, *.example.org" error={hostsError} />
+					{selected.includes('cron') && (
+						<Textarea label={t('run.cron')} classNames={{ input: 'bh-mono' }} autosize minRows={2} maxRows={6} spellCheck={false} value={cronText} onChange={(e) => setCronText(e.currentTarget.value)} placeholder={'nightly=0 3 * * *\n@every 5m'} error={cronError} />
+					)}
 					<SimpleGrid cols={{ base: 1, sm: 2 }}>
 						<TextInput label={t('run.timeout')} classNames={{ input: 'bh-mono' }} value={timeout} onChange={(e) => setTimeoutText(e.currentTarget.value)} placeholder="30s" />
 						<Checkbox label={t('run.rm')} checked={rm} onChange={(e) => setRm(e.currentTarget.checked)} mt={{ sm: 30 }} />
@@ -121,7 +127,7 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 						<Button variant="default" onClick={onClose}>
 							{t('common.cancel')}
 						</Button>
-						<Button type="submit" leftSection={<Icon name="play" size={14} />} loading={busy} disabled={!driver || !!paramsError || !!hostsError || !a.info?.cliFound}>
+						<Button type="submit" leftSection={<Icon name="play" size={14} />} loading={busy} disabled={!driver || !!paramsError || !!hostsError || !!cronError || !a.info?.cliFound}>
 							{t('run.submit')}
 						</Button>
 					</Group>

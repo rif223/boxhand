@@ -25,6 +25,8 @@ export interface ScriptStatus {
 	started?: string;
 	lastExit?: ExitStatus;
 	sha256: string;
+	/** log lines over the rate limit since the box was created */
+	droppedLogLines?: number;
 }
 
 export interface Box {
@@ -95,6 +97,8 @@ export interface TsboxEvent {
 	script?: string;
 	exit?: ExitStatus;
 	detail?: string;
+	/** script_message: the data the script sent (the topic is in detail) */
+	payload?: unknown;
 }
 
 export interface DaemonInfo {
@@ -209,6 +213,22 @@ export interface SDK {
 	source: string;
 }
 
+/** The entry file of a script of a box. */
+export interface BoxScript {
+	script: string;
+	path: string;
+	content: string;
+	editable: boolean;
+}
+
+/** In-place change of a box (tsbox update); empty fields stay. params: script name → JSON text ("" removes). */
+export interface BoxUpdate {
+	memory?: string;
+	cpu?: number;
+	pids?: number;
+	params?: Record<string, string>;
+}
+
 export interface RunRequest {
 	entry: string;
 	name?: string;
@@ -218,6 +238,8 @@ export interface RunRequest {
 	restart?: string;
 	sdks?: string[];
 	hosts?: string[];
+	/** schedules of the cron SDK, [name=]expression */
+	cron?: string[];
 	params?: string;
 	timeout?: string;
 	driver?: string;
@@ -415,6 +437,12 @@ export const api = {
 	inspect: (name: string) => request<Inspect>('GET', withEnv(`/boxes/${enc(name)}`)),
 	action: (name: string, action: 'start' | 'stop' | 'restart', env?: string) =>
 		request<Box>('POST', withEnv(`/boxes/${enc(name)}/${action}`, env)),
+	updateBox: (name: string, patch: BoxUpdate) => request<Box>('PUT', withEnv(`/boxes/${enc(name)}`), patch),
+	boxScript: (name: string, script: string) => request<BoxScript>('GET', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`)),
+	writeBoxScript: (name: string, script: string, content: string) =>
+		request<void>('PUT', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`), { content }),
+	emit: (name: string, msg: { topic: string; data?: string; script?: string }) =>
+		request<{ delivered: number }>('POST', withEnv(`/boxes/${enc(name)}/emit`), msg),
 	remove: (name: string, force = false, env?: string) =>
 		request<void>('DELETE', withEnv(`/boxes/${enc(name)}?force=${force ? 1 : 0}`, env)),
 

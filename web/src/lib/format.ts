@@ -96,6 +96,7 @@ export function eventTone(kind: string, reason?: string): 'ok' | 'warn' | 'bad' 
 		case 'script_started':
 		case 'script_ready':
 		case 'box_created':
+		case 'box_updated':
 			return 'ok';
 		default:
 			return 'idle';
