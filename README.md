@@ -1,76 +1,77 @@
 # Boxhand
 
-Web-Oberfläche für [tsbox](https://github.com/rif223/tsbox), inspiriert von Dockhand. Eine einzelne Go-Binary mit
-eingebautem Web-Frontend (React, Mantine, Vite), die mit dem tsbox-Daemon (`tsboxd`) spricht.
+Web UI for [tsbox](https://github.com/rif223/tsbox), inspired by Dockhand. A single Go binary with a built-in web
+frontend (React, Mantine, Vite) that talks to the tsbox daemon (`tsboxd`).
 
-**Seiten:**
+**Pages:**
 
-- **Dashboard:** Kennzahlen, Umgebungen mit CPU/RAM, was Aufmerksamkeit braucht, Speicher, letzte Aktivität und nächste Zeitpläne, Tag-Filter
-- **Logs:** mehrere Boxen links auswählen, eine gemeinsame Live-Konsole rechts
-- **Projekte:** Projekte mit ihren Boxen als Tabelle oder Karten, Status-Filter, Treiber, Live-CPU/RAM, Mehrfachauswahl, Log-Leiste; Fenster für eine Box (Übersicht, Logs, Webseiten, Limits, Ereignisse, Inspect) und ein Projekt (Dateien mit Code-Editor, Verlauf, `up`/`down`); „Skript starten“ für einzelne Dateien
-- **Zeitpläne:** Boxen und Projekte per Cron
-- **Aktivität:** Daemon-Events (Abstürze, OOM, Watchdog …) und Boxhand-Aktionen (wer hat was ausgelöst)
-- **Speicher** (kv-Daten, nur lesend) und **SDKs**
-- **Einstellungen:** Allgemein, Umgebungen, Benachrichtigungen, Benutzer, API-Tokens, Sicherheit, Über (`tsbox doctor`)
-- **Benachrichtigungen:** Abstürze, OOM, Circuit Breaker, Quarantäne, Verstöße und fehlgeschlagene Zeitpläne an ntfy, Discord, Slack, Gotify oder einen Webhook (gleiche Meldungen höchstens einmal pro Minute)
+- **Dashboard:** key figures, environments with CPU/RAM, what needs attention, storage, recent activity and upcoming schedules, tag filter
+- **Logs:** pick several boxes on the left, one shared live console on the right
+- **Projects:** projects with their boxes as a table or cards, state filter, driver, live CPU/RAM, multiple selection, log bar; a window for a box (overview, logs, websites, limits, events, inspect; send inbox messages; boxes without a project: change limits and parameters in place, open and edit the script) and one for a project (files with code editor, history, `up`/`down`); "Run script" for single files, including cron schedules
+- **Schedules:** boxes and projects on a cron schedule
+- **Activity:** daemon events (crashes, OOM, watchdog …) and Boxhand actions (who triggered what)
+- **Storage** (kv data, read-only) and **SDKs**
+- **Settings:** general, environments, notifications, users, API tokens, security, about (`tsbox doctor`)
+- **Notifications:** crashes, OOM, circuit breaker, quarantine, violations and failed schedules to ntfy, Discord, Slack, Gotify or a webhook (the same message at most once per minute)
 
-Die Umgebung wählt man oben links; Suche mit Strg+K; Hell/Dunkel unten links, Englisch/Deutsch in den Einstellungen.
+Pick the environment at the top left; search with Ctrl+K; light/dark at the bottom left, English/German in the
+settings.
 
-## Umgebungen
+## Environments
 
-Jede Box wählt ihren Treiber selbst (`driver` pro Box in der `tsbox.json` oder beim Starten eines Skripts). Ein
-tsbox-Daemon unter Linux kann so `gvisor`, `firecracker` und `dev` gleichzeitig betreiben. Eine Umgebung ist ein
-Daemon, den Boxhand anspricht; unter **Einstellungen → Umgebungen** legt man mehrere an:
+Every box picks its own driver (`driver` per box in `tsbox.json` or when running a script). A tsbox daemon on Linux
+can thus run `gvisor`, `firecracker` and `dev` at the same time. An environment is a daemon Boxhand talks to; add
+several under **Settings → Environments**:
 
-- **Von Boxhand verwaltet:** eigener User-Daemon mit eigenem State-Ordner, optional ohne Leerlauf-Ende.
-- **Vorhandener Daemon:** feste Adresse, z. B. `unix:///run/tsbox/tsboxd.sock`.
-- **Automatisch:** wie die tsbox-CLI.
-- **Entfernt:** eine andere Boxhand im Netz, über HTTPS mit API-Token und Zertifikats-Fingerabdruck.
+- **Managed by Boxhand:** its own user daemon with its own state directory, optionally without idle shutdown.
+- **Existing daemon:** a fixed address, e.g. `unix:///run/tsbox/tsboxd.sock`.
+- **Automatic:** like the tsbox CLI.
+- **Remote:** another Boxhand or a [Boxhand-Agent](https://github.com/rif223/boxhand-agent) on the network, over
+  HTTPS with an API token and certificate fingerprint.
 
-Jedes Projekt gehört zu einer Umgebung; `up`/`down` laufen dort. Oben in der Seitenleiste wählt man die angezeigte
-Umgebung.
+Every project belongs to one environment; `up`/`down` run there. The environment shown is picked at the top of the
+sidebar.
 
-## Starten
+## Running
 
 ```bash
 boxhand                       # http://127.0.0.1:7878
 ```
 
-| Flag / Umgebung | Bedeutung |
+| Flag / environment | Meaning |
 |---|---|
-| `--listen` / `BOXHAND_LISTEN` | Adresse, Standard `127.0.0.1:7878` |
-| `--host` / `TSBOX_HOST` | Daemon-Adresse (`unix:///run/tsbox/tsboxd.sock`, `npipe://…`); leer = wie die tsbox-CLI |
-| `--tsbox` / `BOXHAND_TSBOX` | Pfad zur tsbox-CLI (für `up`/`down`, `doctor`, Daemon-Autostart) |
-| `--data` / `BOXHAND_DATA` | Wo die Projektliste gespeichert wird |
-| `--tls-cert`, `--tls-key` / `BOXHAND_TLS_CERT`, `BOXHAND_TLS_KEY` | HTTPS; auf Netzwerkadressen Pflicht, außer mit `--insecure-http` hinter einem TLS-Reverse-Proxy |
-| `BOXHAND_PASSWORD` | Einmalige Übernahme: wird beim ersten Start zum Konto `admin` |
+| `--listen` / `BOXHAND_LISTEN` | address, default `127.0.0.1:7878` |
+| `--host` / `TSBOX_HOST` | daemon address (`unix:///run/tsbox/tsboxd.sock`, `npipe://…`); empty = like the tsbox CLI |
+| `--tsbox` / `BOXHAND_TSBOX` | path to the tsbox CLI (for `up`/`down`, `doctor`, daemon autostart) |
+| `--data` / `BOXHAND_DATA` | where the project list is stored |
+| `--tls-cert`, `--tls-key` / `BOXHAND_TLS_CERT`, `BOXHAND_TLS_KEY` | HTTPS; required on network addresses, unless `--insecure-http` behind a TLS reverse proxy |
+| `BOXHAND_PASSWORD` | one-time takeover: becomes the account `admin` on the first start |
 
-**Konten:** Beim ersten Öffnen legt man das erste Admin-Konto an, vorher bleibt Boxhand gesperrt. Im Netzwerk braucht
-das zusätzlich den einmaligen Code aus dem Startlog. Rollen: Admin und Nur Lesen. Passwort verloren:
+**Accounts:** on first opening you create the first admin account; until then Boxhand stays locked. On a network
+address this also needs the one-time code from the start log. Roles: admin and read-only. Lost password:
 `boxhand user reset-password <name>`.
 
-Plattformen: Linux (System-Daemon über `/run/tsbox/tsboxd.sock`, Gruppe `tsbox`, oder User-Daemon), macOS und
-Windows (User-Daemon, Treiber `dev` ohne Isolation, Boxhand zeigt dann eine Warnung).
+Platforms: Linux (system daemon via `/run/tsbox/tsboxd.sock`, group `tsbox`, or user daemon), macOS and Windows
+(user daemon, driver `dev` without isolation; Boxhand then shows a warning).
 
-**Sicherheit:** Zugriff auf den tsbox-Socket entspricht Root- bzw. docker-group-Rechten. Boxhand lauscht daher
-standardmäßig nur lokal, prüft bei Loopback den Host-Header (gegen DNS-Rebinding) und verlangt für ändernde
-API-Aufrufe den Header `X-Boxhand: 1` (gegen CSRF). Für Fernzugriff HTTPS nutzen, direkt oder über einen
-Reverse Proxy.
+**Security:** access to the tsbox socket equals root or docker-group rights. Boxhand therefore listens only locally
+by default, checks the Host header on loopback (against DNS rebinding) and requires the header `X-Boxhand: 1` for
+mutating API calls (against CSRF). For remote access use HTTPS, directly or through a reverse proxy.
 
-## Entwickeln
+## Development
 
 ```bash
-make build                    # web/ bauen und in die Binary einbetten
-go run ./cmd/boxhand --dev    # nur API
-cd web && npm run dev         # Vite auf :5173, leitet /api an :7878 weiter
+make build                    # build web/ and embed it in the binary
+go run ./cmd/boxhand --dev    # API only
+cd web && npm run dev         # Vite on :5173, forwards /api to :7878
 ```
 
-Beispiele in `examples/`:
+Examples in `examples/`:
 
-- **Projekte** (eine `tsbox.json` mit einer oder mehreren Boxen, starten mit Up; Treiber `dev`, damit sie überall
-  laufen, unter Linux besser `gvisor` oder `firecracker` eintragen):
-  - `demo`: eine Box mit Ticker-Skript (kv + log) und einem absichtlich abstürzenden Skript
-  - `shop`: drei Boxen (`orders`, `mailer`, `reports`); `reports` führt zwei Skripte aus
-  - `monitoring`: `heartbeat`, `checks` (zwei Skripte, Warnungen und Fehler im Log) und `migrate`, ein einmaliger Job, der danach „beendet“ ist
-- **Einzelne Skripte ohne Projekt** in `examples/single/` (über „Skript starten“ bzw. `tsbox run`):
-  `hello.ts`, `counter.ts` (kv), `clock.ts` (läuft dauerhaft), `crashy.ts` (stürzt ab, mit `on-failure:3` starten)
+- **Projects** (a `tsbox.json` with one or more boxes, start with Up; driver `dev` so they run everywhere, on Linux
+  better set `gvisor` or `firecracker`):
+  - `demo`: one box with a ticker script (kv + log) and a script that crashes on purpose
+  - `shop`: three boxes (`orders`, `mailer`, `reports`); `reports` runs two scripts
+  - `monitoring`: `heartbeat`, `checks` (two scripts, warnings and errors in the log) and `migrate`, a one-off job that is "exited" afterwards
+- **Single scripts without a project** in `examples/single/` (via "Run script" or `tsbox run`):
+  `hello.ts`, `counter.ts` (kv), `clock.ts` (runs forever), `crashy.ts` (crashes, start with `on-failure:3`)
