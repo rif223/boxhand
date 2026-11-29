@@ -246,6 +246,14 @@ export interface SDK {
 	source: string;
 }
 
+/** The folder a box is built from (its tsbox.json directory or the folder of the script). */
+export interface BoxFolder {
+	root: string;
+	/** entry file of the script, relative to root */
+	entry: string;
+	files: FileEntry[];
+}
+
 /** The entry file of a script of a box. */
 export interface BoxScript {
 	script: string;
@@ -478,6 +486,11 @@ export const api = {
 		request<Box>('POST', withEnv(`/boxes/${enc(name)}/${action}`, env)),
 	updateBox: (name: string, patch: BoxUpdate) => request<Box>('PUT', withEnv(`/boxes/${enc(name)}`), patch),
 	boxScript: (name: string, script: string) => request<BoxScript>('GET', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`)),
+	boxFiles: (name: string, script: string) => request<BoxFolder>('GET', withEnv(`/boxes/${enc(name)}/files?script=${enc(script)}`)),
+	readBoxFile: (name: string, script: string, path: string) =>
+		request<{ path: string; content: string }>('GET', withEnv(`/boxes/${enc(name)}/file?script=${enc(script)}&path=${enc(path)}`)),
+	writeBoxFile: (name: string, script: string, path: string, content: string, create = false) =>
+		request<{ path: string }>('PUT', withEnv(`/boxes/${enc(name)}/file?script=${enc(script)}&path=${enc(path)}`), { content, create }),
 	writeBoxScript: (name: string, script: string, content: string) =>
 		request<void>('PUT', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`), { content }),
 	checkHealth: (name: string, script?: string) =>

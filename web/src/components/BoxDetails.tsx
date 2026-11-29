@@ -7,7 +7,7 @@ import { ask } from '../lib/dialogs';
 import { useLiveStats, useNow } from '../lib/stats';
 import { bytes, cores, dateTime, since, isFailure, relative } from '../lib/format';
 import { t, tx, txDetail } from '../lib/i18n';
-import { belongsTo, scriptFiles } from '../lib/boxfiles';
+import { belongsTo, boxFolder, scriptFiles } from '../lib/boxfiles';
 import { httpHosts, routePaths } from '../lib/hosts';
 import { BoxSites, DirIcon, type Discardable } from './BoxSites';
 import { BoxLimits } from './BoxLimits';
@@ -35,7 +35,7 @@ function DirtyDot() {
 const BoxDetails = forwardRef<
 	Closable,
 	{ name: string; initialTab?: string; onClose: () => void; onChange?: () => void; onOpenProject?: (id: string, tab: string, file?: string) => void }
->(function BoxDetails({ name, initialTab = 'overview', onClose, onChange, onOpenProject }, ref) {
+>(function BoxDetails({ name, initialTab = 'overview', onClose, onChange }, ref) {
 	const a = useApp();
 	const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(initialTab) ? (initialTab as Tab) : 'overview');
 	const [box, setBox] = useState<Inspect | null>(null);
@@ -231,7 +231,17 @@ const BoxDetails = forwardRef<
 					</Group>
 				)
 			)}
-			<BoxScriptDialog box={box.name} script={openScript} onClose={() => setOpenScript(null)} onUpdated={() => (load(), onChange?.())} />
+			<BoxScriptDialog
+				box={box.name}
+				script={openScript}
+				project={
+					project && openScript && myScripts[openScript]
+						? { id: project.id, dir: project.dir, folder: boxFolder(Object.values(myScripts)), entry: myScripts[openScript] }
+						: undefined
+				}
+				onClose={() => setOpenScript(null)}
+				onUpdated={() => (load(), onChange?.())}
+			/>
 			<EmitDialog box={box.name} scripts={box.scripts.map((s) => s.name)} open={emitOpen} onClose={() => setEmitOpen(false)} />
 			{box.error && (
 				<Text px="lg" size="xs" ff="monospace" c={box.state === 'quarantined' ? 'dimmed' : toneVar('bad')}>
@@ -349,23 +359,11 @@ const BoxDetails = forwardRef<
 														{project && myScripts[s.name] ? `${myScripts[s.name]} · ` : ''}
 														{s.sha256.slice(0, 12)}
 													</Text>
-													{!project && a.canEdit && (
+													{a.canEdit && (!project || myScripts[s.name]) && (
 														<Anchor component="button" size="xs" onClick={() => setOpenScript(s.name)}>
 															<Group gap={4}>
 																<Icon name="code" size={12} />
 																{t('box.openScript')}
-															</Group>
-														</Anchor>
-													)}
-													{project && a.canEdit && (
-														<Anchor
-															component="button"
-															size="xs"
-															onClick={async () => (await leave()) && onOpenProject?.(project.id, 'files', myScripts[s.name])}
-														>
-															<Group gap={4}>
-																<Icon name="pencil" size={12} />
-																{t('box.editInProject')}
 															</Group>
 														</Anchor>
 													)}

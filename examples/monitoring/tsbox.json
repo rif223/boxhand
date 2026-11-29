@@ -7,7 +7,7 @@
       "restart": "on-failure:5",
       "sdks": { "kv": {}, "log": {} },
       "scripts": {
-        "ping": { "entry": "src/ping.ts" }
+        "ping": { "entry": "heartbeat/main.ts" }
       }
     },
     "checks": {
@@ -16,8 +16,8 @@
       "restart": "on-failure:5",
       "sdks": { "log": {} },
       "scripts": {
-        "disk": { "entry": "src/disk.ts" },
-        "latency": { "entry": "src/latency.ts" }
+        "disk": { "entry": "checks/disk.ts" },
+        "latency": { "entry": "checks/latency.ts" }
       }
     },
     "migrate": {
@@ -26,7 +26,7 @@
       "restart": "no",
       "sdks": { "log": {} },
       "scripts": {
-        "once": { "entry": "src/migrate.ts" }
+        "once": { "entry": "migrate/main.ts" }
       }
     }
   }

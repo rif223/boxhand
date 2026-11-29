@@ -7,7 +7,7 @@
       "restart": "on-failure:5",
       "sdks": { "kv": {}, "log": {} },
       "scripts": {
-        "generator": { "entry": "src/orders.ts" }
+        "generator": { "entry": "orders/main.ts" }
       }
     },
     "mailer": {
@@ -16,7 +16,7 @@
       "restart": "on-failure:5",
       "sdks": { "log": {} },
       "scripts": {
-        "send": { "entry": "src/mailer.ts" }
+        "send": { "entry": "mailer/main.ts" }
       }
     },
     "reports": {
@@ -25,8 +25,8 @@
       "restart": "on-failure:3",
       "sdks": { "kv": {}, "log": {} },
       "scripts": {
-        "summary": { "entry": "src/summary.ts" },
-        "cleanup": { "entry": "src/cleanup.ts", "restart": "always" }
+        "summary": { "entry": "reports/summary.ts" },
+        "cleanup": { "entry": "reports/cleanup.ts", "restart": "always" }
       }
     }
   }

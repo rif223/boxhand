@@ -17,7 +17,7 @@ export const templates: ProjectTemplate[] = [
 		label: 'tpl.starter',
 		hint: 'tpl.starterHint',
 		boxes: {
-			main: { limits, restart: 'on-failure:5', sdks: { log: {} }, scripts: { main: { entry: 'src/main.ts' } } }
+			main: { limits, restart: 'on-failure:5', sdks: { log: {} }, scripts: { main: { entry: 'main/main.ts' } } }
 		},
 		files: {}
 	},
@@ -26,10 +26,10 @@ export const templates: ProjectTemplate[] = [
 		label: 'tpl.counter',
 		hint: 'tpl.counterHint',
 		boxes: {
-			counter: { limits, restart: 'on-failure:5', sdks: { kv: {}, log: {} }, scripts: { counter: { entry: 'src/counter.ts' } } }
+			counter: { limits, restart: 'on-failure:5', sdks: { kv: {}, log: {} }, scripts: { counter: { entry: 'counter/main.ts' } } }
 		},
 		files: {
-			'src/counter.ts': `// Counts upwards and keeps the value in kv, so it survives restarts.
+			'counter/main.ts': `// Counts upwards and keeps the value in kv, so it survives restarts.
 import { kv } from "@tsbox/kv";
 import { log } from "@tsbox/log";
 
@@ -53,11 +53,11 @@ setInterval(async () => {
 				limits,
 				restart: 'on-failure:5',
 				sdks: { log: {}, http: { grants: { host: ['example.com'] } } },
-				scripts: { monitor: { entry: 'src/monitor.ts' } }
+				scripts: { monitor: { entry: 'monitor/main.ts' } }
 			}
 		},
 		files: {
-			'src/monitor.ts': `// Checks a website once a minute. Allow other sites in the Websites tab of the box.
+			'monitor/main.ts': `// Checks a website once a minute. Allow other sites in the Websites tab of the box.
 import { fetch } from "@tsbox/http";
 import { log } from "@tsbox/log";
 
@@ -83,21 +83,21 @@ setInterval(check, 60_000);
 		label: 'tpl.pair',
 		hint: 'tpl.pairHint',
 		boxes: {
-			api: { limits, restart: 'always', sdks: { log: {} }, scripts: { api: { entry: 'src/api.ts' } } },
+			api: { limits, restart: 'always', sdks: { log: {} }, scripts: { api: { entry: 'api/main.ts' } } },
 			worker: {
 				limits: { memory: '128Mi', cpu: 0.25, pids: 32 },
 				restart: 'on-failure:5',
 				sdks: { log: {} },
-				scripts: { worker: { entry: 'src/worker.ts' } }
+				scripts: { worker: { entry: 'worker/main.ts' } }
 			}
 		},
 		files: {
-			'src/api.ts': `import { log } from "@tsbox/log";
+			'api/main.ts': `import { log } from "@tsbox/log";
 
 log.info("api started");
 setInterval(() => log.info("api is running"), 30_000);
 `,
-			'src/worker.ts': `import { log } from "@tsbox/log";
+			'worker/main.ts': `import { log } from "@tsbox/log";
 
 let jobs = 0;
 log.info("worker started");

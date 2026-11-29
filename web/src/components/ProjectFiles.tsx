@@ -1,4 +1,4 @@
-// File tree + editor for the folder of one tsbox.json.
+// File tree + editor for the folder of one tsbox.json, or for the folder of a box (source).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActionIcon, Box, Button, Group, Paper, ScrollArea, Text, Tooltip } from '@mantine/core';
 import { api, type FileEntry } from '../lib/api';
@@ -10,6 +10,19 @@ import { Icon } from './Icon';
 import { CodeEditor, type Lang } from './CodeEditor';
 import { Dot } from './ui';
 
+/** Where the files come from; default: the project with the id. */
+export interface FileSource {
+	files: () => Promise<FileEntry[]>;
+	read: (path: string) => Promise<{ content: string }>;
+	write: (path: string, content: string, create?: boolean) => Promise<unknown>;
+}
+
+const projectSource = (id: string): FileSource => ({
+	files: () => api.files(id),
+	read: (path) => api.readFile(id, path),
+	write: (path, content, create) => api.writeFile(id, path, content, create)
+});
+
 export interface FilesHandle {
 	save: () => Promise<boolean>;
 	discard: () => void;
@@ -18,10 +31,11 @@ export interface FilesHandle {
 
 const fileIcon = (p: string) => (/\.jsonc?$/.test(p) ? 'braces' : /\.(m?ts|tsx|m?js)$/.test(p) ? 'code' : 'file');
 
-export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: string; initial?: string; highlight?: string[]; onDirty?: (d: boolean) => void }>(function ProjectFiles(
-	{ id, projectFile = 'tsbox.json', initial = '', highlight = [], onDirty },
-	ref
-) {
+export const ProjectFiles = forwardRef<
+	FilesHandle,
+	{ id: string; source?: FileSource; projectFile?: string; initial?: string; highlight?: string[]; newPrefix?: string; onDirty?: (d: boolean) => void }
+>(function ProjectFiles({ id, source, projectFile = 'tsbox.json', initial = '', highlight = [], newPrefix = '', onDirty }, ref) {
+	const src = source ?? projectSource(id);
 	const [files, setFiles] = useState<FileEntry[]>([]);
 	const [current, setCurrent] = useState('');
 	const [content, setContent] = useState('');
@@ -46,7 +60,7 @@ export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: 
 
 	async function loadFiles() {
 		try {
-			const f = await api.files(id);
+			const f = await src.files();
 			setFiles(f);
 			return f;
 		} catch {
@@ -60,7 +74,7 @@ export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: 
 		if (!force && path === cur.current) return;
 		if (!force && cur.content !== cur.saved && !(await ask(t('files.switchUnsaved', { path: cur.current })))) return;
 		try {
-			const f = await api.readFile(id, path);
+			const f = await src.read(path);
 			setCurrent(path);
 			setContent(f.content);
 			setSaved(f.content);
@@ -72,7 +86,8 @@ export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: 
 	useEffect(() => {
 		(async () => {
 			const list = await loadFiles();
-			const first = initial && list.some((f) => f.path === initial) ? initial : projectFile;
+			const first = initial && list.some((f) => f.path === initial) ? initial : list.some((f) => f.path === projectFile) ? projectFile : (list[0]?.path ?? '');
+			if (!first) return;
 			await openFile(first, true);
 		})();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,7 +106,7 @@ export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: 
 		}
 		const ro = files.find((f) => f.path === path)?.editable === false;
 		if (text === was || ro) return true;
-		const r = await act(t('projects.saved'), () => api.writeFile(id, path, text));
+		const r = await act(t('projects.saved'), () => src.write(path, text));
 		if (!r) return false;
 		// Keeps anything typed while the request was running marked as unsaved.
 		if (s.current.current === path) setSaved(text);
@@ -110,10 +125,10 @@ export const ProjectFiles = forwardRef<FilesHandle, { id: string; projectFile?: 
 	}));
 
 	async function newFile() {
-		const path = await promptText(t('files.newPrompt'), 'src/');
+		const path = await promptText(t('files.newPrompt'), newPrefix);
 		if (!path || path.endsWith('/')) return;
 		const starter = /\.(m?ts|js)$/.test(path) ? `import { log } from "@tsbox/log";\n\nlog.info("hello from ${path.split('/').pop()}");\n` : '';
-		const r = await act(t('files.created', { path }), () => api.writeFile(id, path, starter, true));
+		const r = await act(t('files.created', { path }), () => src.write(path, starter, true));
 		if (r) {
 			await loadFiles();
 			await openFile(path, true);

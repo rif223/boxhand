@@ -81,6 +81,9 @@ func (s *Server) describe(r *http.Request) (action, target string) {
 		if m == http.MethodPut && at(2) == "script" {
 			return "box.script", strings.TrimSuffix(at(1)+"/"+r.URL.Query().Get("script"), "/")
 		}
+		if m == http.MethodPut && at(2) == "file" {
+			return "box.file", at(1) + "/" + r.URL.Query().Get("path")
+		}
 		if m == http.MethodPut {
 			return "box.update", at(1)
 		}

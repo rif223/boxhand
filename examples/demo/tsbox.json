@@ -7,8 +7,8 @@
       "restart": "on-failure:5",
       "sdks": { "kv": {}, "log": {} },
       "scripts": {
-        "ticker": { "entry": "src/ticker.ts" },
-        "flaky": { "entry": "src/flaky.ts", "restart": "always" }
+        "ticker": { "entry": "worker/ticker.ts" },
+        "flaky": { "entry": "worker/flaky.ts", "restart": "always" }
       }
     }
   }

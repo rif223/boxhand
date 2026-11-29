@@ -3,6 +3,22 @@
 All notable changes to Boxhand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are the tags `v<version>`; changes before 0.1.0 are named by date.
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- **Every box its own folder, like a service of docker compose:** "Open files" in the box window shows only
+  the folder of that box (the common directory of its entry files, e.g. `web/` with `main.ts` and `lib/…`) as a
+  file tree with editor, the entry file opened first: view, edit and create the files the script imports, then
+  update the box to build it again. Boxes of a project in Boxhand go through the project files (with history);
+  others through `GET /api/boxes/{name}/files` and `GET`/`PUT /api/boxes/{name}/file` (admins only). Before, only
+  the entry file could be opened.
+
+### Changed
+
+- New projects from templates and the example projects put every box in its own folder (`<box>/main.ts`, or
+  `<box>/<script>.ts` for boxes with several scripts) instead of one shared `src/` folder.
+
 ## [0.1.0] - 2026-11-29
 
 Needs tsbox 0.7.0 (`github.com/rif223/tsbox v0.7.0`).
