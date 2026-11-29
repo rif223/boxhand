@@ -1,6 +1,7 @@
-// Allowed websites of one box: the host grants of its http SDK in tsbox.json, which tsbox enforces.
+// Websites of one box in tsbox.json, which tsbox enforces: outgoing the host grants of its http SDK, incoming
+// whether the box is exposed through the gateway of tsboxd at /<box>/ (the box itself keeps no network).
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Group, Paper, Pill, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Box, Button, Group, Paper, Pill, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { normalizeHost } from '../lib/hosts';
 import { useApp } from '../lib/state';
 import { t } from '../lib/i18n';
@@ -8,7 +9,7 @@ import { Icon } from './Icon';
 import { ToneBadge } from './ui';
 
 type Sdk = { grants?: Record<string, string[]>; config?: Record<string, unknown> };
-type Def = { sdks?: Record<string, Sdk> };
+type Def = { sdks?: Record<string, Sdk>; expose?: boolean };
 
 export interface Discardable {
 	discard: () => void;
@@ -29,22 +30,30 @@ export const BoxSites = forwardRef<
 	{
 		content?: string;
 		boxKey: string;
+		/** Name of the box at tsboxd (its path at the gateway). */
+		boxName: string;
 		/** Hosts the running box uses; null if it does not run. */
 		running?: string[] | null;
+		/** Whether the running box is exposed; undefined if it does not run. */
+		runningExpose?: boolean;
 		isolated?: boolean;
 		busy?: boolean;
 		onSave: (text: string, thenUp: boolean) => Promise<boolean>;
 		onDirty?: (dirty: boolean) => void;
 	}
->(function BoxSites({ content, boxKey, running = null, isolated, busy = false, onSave, onDirty }, ref) {
+>(function BoxSites({ content, boxKey, boxName, running = null, runningExpose, isolated, busy = false, onSave, onDirty }, ref) {
 	const a = useApp();
 	const defined = useMemo(() => [...(parse(content)?.boxes?.[boxKey]?.sdks?.http?.grants?.host ?? [])], [content, boxKey]);
+	const definedExpose = useMemo(() => !!parse(content)?.boxes?.[boxKey]?.expose, [content, boxKey]);
 	const [draft, setDraft] = useState<string[]>(defined);
+	const [expose, setExpose] = useState(definedExpose);
 	const [input, setInput] = useState('');
 	const [error, setError] = useState('');
 	const [saving, setSaving] = useState(false);
-	const changed = !same(draft, defined);
-	const needsUp = running !== null && !same(running, defined);
+	const hostsChanged = !same(draft, defined);
+	const exposeChanged = expose !== definedExpose;
+	const changed = hostsChanged || exposeChanged;
+	const needsUp = running !== null && (!same(running, defined) || (runningExpose !== undefined && runningExpose !== definedExpose));
 
 	useEffect(() => onDirty?.(changed), [changed]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,9 +67,20 @@ export const BoxSites = forwardRef<
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [defined]);
 
+	// The same for "expose".
+	const lastExpose = useRef<boolean | null>(null);
+	useEffect(() => {
+		const prev = lastExpose.current;
+		if (prev === definedExpose) return;
+		if (prev === null || expose === prev) setExpose(definedExpose);
+		lastExpose.current = definedExpose;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [definedExpose]);
+
 	useImperativeHandle(ref, () => ({
 		discard: () => {
 			setDraft([...defined]);
+			setExpose(definedExpose);
 			setInput('');
 			setError('');
 		}
@@ -95,6 +115,8 @@ export const BoxSites = forwardRef<
 		} else if (box.sdks) {
 			delete box.sdks.http;
 		}
+		if (expose) box.expose = true;
+		else delete box.expose;
 		setSaving(true);
 		await onSave(JSON.stringify(j, null, 2) + (content?.endsWith('\n') ? '\n' : ''), thenUp);
 		setSaving(false);
@@ -109,10 +131,11 @@ export const BoxSites = forwardRef<
 			)}
 			<Paper withBorder radius="md" p="md">
 				<Group gap="xs" mb="sm">
+					<DirIcon dir="outbound" />
 					<Text size="sm" fw={600}>
-						{t('sites.title')}
+						{t('sites.outgoing')}
 					</Text>
-					{changed ? <ToneBadge tone="warn">{t('projects.unsaved')}</ToneBadge> : needsUp ? <ToneBadge tone="warn">{t('sites.needsUp')}</ToneBadge> : null}
+					{hostsChanged ? <ToneBadge tone="warn">{t('projects.unsaved')}</ToneBadge> : needsUp ? <ToneBadge tone="warn">{t('sites.needsUp')}</ToneBadge> : null}
 				</Group>
 				{draft.length ? (
 					<Group gap={6}>
@@ -155,6 +178,28 @@ export const BoxSites = forwardRef<
 					</Group>
 				</form>
 			</Paper>
+			<Paper withBorder radius="md" p="md">
+				<Group gap="xs" mb="sm">
+					<DirIcon dir="inbound" />
+					<Text size="sm" fw={600}>
+						{t('sites.incoming')}
+					</Text>
+					{exposeChanged && <ToneBadge tone="warn">{t('projects.unsaved')}</ToneBadge>}
+				</Group>
+				<Switch
+					checked={expose}
+					onChange={(e) => setExpose(e.currentTarget.checked)}
+					label={t('expose.label')}
+					description={
+						<>
+							{t('expose.hint')}{' '}
+							<Text span ff="monospace" fz="xs">
+								/{boxName || boxKey}/
+							</Text>
+						</>
+					}
+				/>
+			</Paper>
 			<Group justify="flex-end" gap="xs">
 				{needsUp && !changed && (
 					<Text size="xs" c="orange" mr="auto">
@@ -175,3 +220,12 @@ export const BoxSites = forwardRef<
 		</Stack>
 	);
 });
+
+/** Arrow for incoming or outgoing traffic. */
+export function DirIcon({ dir }: { dir: 'inbound' | 'outbound' }) {
+	return (
+		<Box c="dimmed" style={{ display: 'flex' }}>
+			<Icon name={dir} size={16} />
+		</Box>
+	);
+}

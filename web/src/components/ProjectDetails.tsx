@@ -8,7 +8,7 @@ import { usePoll } from '../lib/stats';
 import { t } from '../lib/i18n';
 import { isolates } from '../lib/drivers';
 import { Icon } from './Icon';
-import { Dot, Loading, Output, StateBadge, ToneBadge, toneVar } from './ui';
+import { Dot, HealthBadge, Loading, Output, StateBadge, ToneBadge, boxHealth, toneVar } from './ui';
 import { ProjectFiles, type FilesHandle } from './ProjectFiles';
 import { BoxSites, type Discardable } from './BoxSites';
 import { ProjectHistory } from './ProjectHistory';
@@ -375,6 +375,7 @@ const ProjectDetails = forwardRef<
 												{defined.map(([key, def]) => {
 													const rt = runtimeOf(key);
 													const scripts = Object.keys(def.scripts ?? {});
+													const exposed = !!(def as { expose?: boolean }).expose; // reachable through the gateway at /<box>/
 													const lim = [def.limits?.memory, def.limits?.cpu !== undefined ? `${def.limits.cpu} CPU` : '', def.limits?.pids ? `${def.limits.pids} pids` : ''].filter(Boolean).join(' · ');
 													return [
 														<Table.Tr key={key}>
@@ -389,7 +390,16 @@ const ProjectDetails = forwardRef<
 																	</Text>
 																)}
 															</Table.Td>
-															<Table.Td>{rt ? <StateBadge state={rt.state} /> : <ToneBadge>{t('projects.notCreated')}</ToneBadge>}</Table.Td>
+															<Table.Td>
+																{rt ? (
+																	<Group gap={6} wrap="nowrap">
+																		<StateBadge state={rt.state} />
+																		{rt.state === 'running' && <HealthBadge health={boxHealth(rt.scripts)} />}
+																	</Group>
+																) : (
+																	<ToneBadge>{t('projects.notCreated')}</ToneBadge>
+																)}
+															</Table.Td>
 															<Table.Td>
 																<Text size="xs" ff="monospace" title={scripts.join(', ')}>
 																	{scripts.length}{' '}
@@ -420,6 +430,7 @@ const ProjectDetails = forwardRef<
 																	<Group gap={4} wrap="nowrap" maw={220}>
 																		<Text span size="xs" ff="monospace" truncate>
 																			{def.sdks?.http?.grants?.host?.join(', ') || t('sites.noneShort')}
+																			{exposed && ` · ${t('expose.short')}`}
 																		</Text>
 																		<Icon name="pencil" size={12} />
 																	</Group>
@@ -434,6 +445,7 @@ const ProjectDetails = forwardRef<
 																		onDirty={setSitesDirty}
 																		content={project.content}
 																		boxKey={key}
+																		boxName={`${project.name}-${key}`}
 																		isolated={boxIsolated(key)}
 																		busy={!!busy || upping}
 																		onSave={saveSites}

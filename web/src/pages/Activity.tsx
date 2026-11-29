@@ -23,7 +23,7 @@ function ShowMore({ shown, limit, onMore }: { shown: number; limit: number; onMo
 }
 
 const eventIcon = (k: string) =>
-	k === 'box_updated' ? 'pencil' : k === 'script_message' ? 'send' : k.includes('started') || k === 'script_ready' || k === 'box_created' ? 'play' : k.includes('restart') ? 'restart' : k.includes('exited') || k.includes('stopped') ? 'stop' : k.includes('removed') ? 'trash' : 'alert';
+	k === 'box_updated' ? 'pencil' : k === 'script_healthy' || k === 'script_unhealthy' ? 'heartbeat' : k === 'script_message' ? 'send' : k.includes('started') || k === 'script_ready' || k === 'box_created' ? 'play' : k.includes('restart') ? 'restart' : k.includes('exited') || k.includes('stopped') ? 'stop' : k.includes('removed') ? 'trash' : 'alert';
 
 function EventFeed({ onStatus }: { onStatus: (live: boolean) => void }) {
 	const a = useApp();

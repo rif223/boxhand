@@ -1,13 +1,14 @@
 // Starts a single script as a new box (tsbox run -d) in the current environment.
 import { useEffect, useState } from 'react';
 import { Button, Checkbox, Chip, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
-import { api, type CliResult, type SDK } from '../lib/api';
+import { api, type CliResult, type HealthConfig, type SDK } from '../lib/api';
 import { actCli, app, useApp } from '../lib/state';
 import { t } from '../lib/i18n';
 import { normalizeHost } from '../lib/hosts';
 import { usableDrivers } from '../lib/drivers';
 import { Icon } from './Icon';
 import { Output } from './ui';
+import { HealthFields, cleanHealth, healthError } from './HealthFields';
 
 export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose: () => void; onStarted?: () => void }) {
 	const a = useApp();
@@ -23,6 +24,8 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const [driver, setDriver] = useState('');
 	const [hostsText, setHostsText] = useState('');
 	const [cronText, setCronText] = useState('');
+	const [expose, setExpose] = useState(false);
+	const [health, setHealth] = useState<HealthConfig | null>(null);
 	const [selected, setSelected] = useState<string[]>(['log']);
 	const [sdks, setSdks] = useState<SDK[]>([]);
 	const [busy, setBusy] = useState(false);
@@ -53,13 +56,14 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const cronError = selected.includes('cron') && cron.length === 0 ? t('run.cronNeedsSchedule') : null;
 	const hostsError = wrong ? t('run.hostsInvalid', { host: wrong }) : selected.includes('http') && hosts.length === 0 ? t('run.httpNeedsHost') : null;
 
+
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
-		if (hostsError || cronError) return;
+		if (hostsError || cronError || healthError(health)) return;
 		setBusy(true);
 		setOutput(null);
 		const r = await actCli(t('run.started'), () =>
-			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, sdks: selected, hosts, cron })
+			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, sdks: selected, hosts, cron, expose: expose || undefined, health: health ? cleanHealth(health) : undefined })
 		);
 		setBusy(false);
 		if (!r) return;
@@ -117,17 +121,20 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 					{selected.includes('cron') && (
 						<Textarea label={t('run.cron')} classNames={{ input: 'bh-mono' }} autosize minRows={2} maxRows={6} spellCheck={false} value={cronText} onChange={(e) => setCronText(e.currentTarget.value)} placeholder={'nightly=0 3 * * *\n@every 5m'} error={cronError} />
 					)}
+					{/* Ports belong to the box (like docker -p); a port activates its SDK, so no SDK has to be picked first. */}
+					<Checkbox label={t('expose.label')} description={t('expose.hint') + ' /' + (name.trim() || '<box>') + '/'} checked={expose} onChange={(e) => setExpose(e.currentTarget.checked)} />
 					<SimpleGrid cols={{ base: 1, sm: 2 }}>
 						<TextInput label={t('run.timeout')} classNames={{ input: 'bh-mono' }} value={timeout} onChange={(e) => setTimeoutText(e.currentTarget.value)} placeholder="30s" />
 						<Checkbox label={t('run.rm')} checked={rm} onChange={(e) => setRm(e.currentTarget.checked)} mt={{ sm: 30 }} />
 					</SimpleGrid>
 					<Textarea label={t('run.params')} classNames={{ input: 'bh-mono' }} autosize minRows={2} spellCheck={false} value={params} onChange={(e) => setParams(e.currentTarget.value)} placeholder='{"n": 1}' error={paramsError} />
+					<HealthFields value={health} onChange={setHealth} />
 					{output && <Output text={output.output || t('projects.noOutput')} color={output.exitCode === 0 ? undefined : 'red'} mah={190} />}
 					<Group justify="flex-end">
 						<Button variant="default" onClick={onClose}>
 							{t('common.cancel')}
 						</Button>
-						<Button type="submit" leftSection={<Icon name="play" size={14} />} loading={busy} disabled={!driver || !!paramsError || !!hostsError || !!cronError || !a.info?.cliFound}>
+						<Button type="submit" leftSection={<Icon name="play" size={14} />} loading={busy} disabled={!driver || !!paramsError || !!hostsError || !!cronError || !!healthError(health) || !a.info?.cliFound}>
 							{t('run.submit')}
 						</Button>
 					</Group>

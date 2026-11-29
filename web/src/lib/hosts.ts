@@ -22,3 +22,11 @@ export function normalizeHost(raw: string): string | null {
 export function httpHosts(sdks: { name: string; grants?: Record<string, string[]> }[] | undefined): string[] {
 	return sdks?.find((s) => s.name === 'http')?.grants?.host ?? [];
 }
+
+/** Paths of an exposed box at the gateway: /<box>/ for the default endpoint, /<box>/<name>/ for the others.
+ *  Without running endpoints the default path is shown. Empty if the box is not exposed. */
+export function routePaths(box: string, endpoints: string[] | null | undefined, expose: boolean | undefined): string[] {
+	if (!expose) return [];
+	const eps = endpoints?.length ? endpoints : [''];
+	return eps.map((e) => (e ? `/${box}/${e}/` : `/${box}/`));
+}

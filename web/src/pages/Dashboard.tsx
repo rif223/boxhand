@@ -210,6 +210,8 @@ export function Dashboard() {
 				const k = `${e.id}:${b.name}/${s.name}`;
 				if (s.state === 'broken') attention.push({ key: `b:${k}`, tone: 'bad', title: t('dash.att.broken'), sub, at: s.lastExit?.at, env: e, path, tip: s.lastExit?.detail });
 				else if (s.state === 'backoff') attention.push({ key: `r:${k}`, tone: 'warn', title: t('dash.att.backoff'), sub, at: s.lastExit?.at, env: e, path, tip: s.lastExit?.detail });
+				else if (s.health?.state === 'unhealthy')
+					attention.push({ key: `h:${k}`, tone: 'warn', title: t('dash.att.unhealthy'), sub: `${b.name}/${s.name}${s.health.lastError ? ` · ${s.health.lastError}` : ''}${where(e)}`, at: s.health.lastCheck, env: e, path, tip: s.health.lastError });
 				else if (s.restarts >= 5 && isFailure(s.lastExit?.reason) && b.state !== 'quarantined') attention.push({ key: `n:${k}`, tone: 'warn', title: t('dash.att.restarts', { n: s.restarts }), sub, at: s.lastExit?.at, env: e, path });
 			}
 			const u = e.usage?.[b.name];
@@ -434,8 +436,8 @@ export function Dashboard() {
 														{d ? usable.join(' · ') || '–' : '–'}
 													</Text>
 												</Table.Td>
-												<Table.Td>{d ? <Ring size={36} pct={pct(e.cpu, e.cpuLimit || 1)} label={`CPU ${cores(e.cpu)}${e.cpuLimit ? ` / ${cores(e.cpuLimit)}` : ''}`} /> : '–'}</Table.Td>
-												<Table.Td>{d ? <Ring size={36} pct={pct(e.memory, e.memoryLimit)} label={`RAM ${bytes(e.memory)}${e.memoryLimit ? ` / ${bytes(e.memoryLimit)}` : ''}`} /> : '–'}</Table.Td>
+												<Table.Td>{d ? <Ring size={38} thickness={3} pct={pct(e.cpu, e.cpuLimit || 1)} label={`CPU ${cores(e.cpu)}${e.cpuLimit ? ` / ${cores(e.cpuLimit)}` : ''}`} /> : '–'}</Table.Td>
+												<Table.Td>{d ? <Ring size={38} thickness={3} pct={pct(e.memory, e.memoryLimit)} value={bytes(e.memory)} label={`RAM ${bytes(e.memory)}${e.memoryLimit ? ` / ${bytes(e.memoryLimit)}` : ''}`} /> : '–'}</Table.Td>
 												<Table.Td>
 													<Group gap={2} justify="flex-end" wrap="nowrap" className="bh-acts">
 														{a.canEdit && <Act icon="tag" label={t('dash.editTags')} onClick={() => editTags(e)} />}

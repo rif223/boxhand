@@ -7,12 +7,13 @@ frontend (React, Mantine, Vite) that talks to the tsbox daemon (`tsboxd`).
 
 - **Dashboard:** key figures, environments with CPU/RAM, what needs attention, storage, recent activity and upcoming schedules, tag filter
 - **Logs:** pick several boxes on the left, one shared live console on the right
-- **Projects:** projects with their boxes as a table or cards, state filter, driver, live CPU/RAM, multiple selection, log bar; a window for a box (overview, logs, websites, limits, events, inspect; send inbox messages; boxes without a project: change limits and parameters in place, open and edit the script) and one for a project (files with code editor, history, `up`/`down`); "Run script" for single files, including cron schedules
+- **Projects:** projects with their boxes as a table or cards, state filter, driver, live CPU/RAM, multiple selection, log bar; a window for a box (overview with health per script and "Check now", logs, websites outgoing (`http`) and incoming (reachable through the tsboxd gateway at `/<box>/`), limits and health checks, events, inspect; send inbox messages; boxes without a project: change limits and parameters in place, open and edit the script) and one for a project (files with code editor, history, `up`/`down`); "Run script" for single files, including cron schedules
+- **Network:** the gateway of tsboxd, the exposed boxes with their endpoints and URLs (copy), and the websites each box may reach
 - **Schedules:** boxes and projects on a cron schedule
 - **Activity:** daemon events (crashes, OOM, watchdog …) and Boxhand actions (who triggered what)
 - **Storage** (kv data, read-only) and **SDKs**
 - **Settings:** general, environments, notifications, users, API tokens, security, about (`tsbox doctor`)
-- **Notifications:** crashes, OOM, circuit breaker, quarantine, violations and failed schedules to ntfy, Discord, Slack, Gotify or a webhook (the same message at most once per minute)
+- **Notifications:** crashes, OOM, unhealthy scripts, circuit breaker, quarantine, violations and failed schedules to ntfy, Discord, Slack, Gotify or a webhook (the same message at most once per minute)
 
 Pick the environment at the top left; search with Ctrl+K; light/dark at the bottom left, English/German in the
 settings.

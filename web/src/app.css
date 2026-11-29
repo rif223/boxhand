@@ -103,20 +103,6 @@ body {
 .bh-table tbody tr:not(.bh-group):hover td {
 	background: var(--bh-hover);
 }
-.bh-acts {
-	opacity: 0;
-	transition: opacity 0.12s;
-}
-tr:hover .bh-acts,
-tr:focus-within .bh-acts,
-.bh-acts:focus-within {
-	opacity: 1;
-}
-@media (hover: none) {
-	.bh-acts {
-		opacity: 1;
-	}
-}
 
 .bh-pre {
 	font-family: var(--mantine-font-family-monospace);
@@ -365,8 +351,6 @@ tr:focus-within .bh-acts,
 }
 @container (max-width: 900px) {
 	.bh-t-dash tr > :nth-child(5),
-	.bh-t-proj[data-cb='1'] tr > :is(:nth-child(8), :nth-child(9), :nth-child(10)),
-	.bh-t-proj[data-cb='0'] tr > :is(:nth-child(7), :nth-child(8), :nth-child(9)),
 	.bh-t-act tr > :is(:nth-child(5), :nth-child(6)),
 	.bh-t-sched tr > :nth-child(4),
 	.bh-t-store tr > :nth-child(3),
@@ -376,8 +360,6 @@ tr:focus-within .bh-acts,
 }
 @container (max-width: 700px) {
 	.bh-t-dash tr > :nth-child(3),
-	.bh-t-proj[data-cb='1'] tr > :is(:nth-child(3), :nth-child(5)),
-	.bh-t-proj[data-cb='0'] tr > :is(:nth-child(2), :nth-child(4)),
 	.bh-t-ev tr > :nth-child(4),
 	.bh-t-act tr > :nth-child(4),
 	.bh-t-sched tr > :nth-child(5),
@@ -426,17 +408,21 @@ tr:focus-within .bh-acts,
 	max-width: 0;
 	overflow: hidden;
 }
-/* The project table has the driver column too: the RAM limit and the trend give way first. */
-@container (max-width: 1250px) {
-	.bh-ram-limit {
-		display: none;
-	}
+/* The project table fits its panel without scrolling sideways: useFitColumns (Projects.tsx) measures it and
+   names the columns that give way in data-hide. */
+.bh-t-proj[data-hide~='trend'] .bh-c-trend,
+.bh-t-proj[data-hide~='restarts'] .bh-c-restarts,
+.bh-t-proj[data-hide~='uptime'] .bh-c-uptime,
+.bh-t-proj[data-hide~='driver'] .bh-c-driver,
+.bh-t-proj[data-hide~='scripts'] .bh-c-scripts,
+.bh-t-proj[data-hide~='ports'] .bh-c-ports,
+.bh-t-proj[data-hide~='cpu'] .bh-c-cpu,
+.bh-t-proj[data-hide~='ram'] .bh-c-mem,
+.bh-t-proj[data-hide~='acts'] .bh-act-extra {
+	display: none;
 }
-@container (max-width: 1100px) {
-	.bh-t-proj[data-cb='1'] tr > :nth-child(10),
-	.bh-t-proj[data-cb='0'] tr > :nth-child(9) {
-		display: none;
-	}
+.bh-act-extra {
+	display: contents;
 }
 @container (max-width: 700px) {
 	.bh-table td,

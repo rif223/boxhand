@@ -1,15 +1,15 @@
 // Everything about one box, shown in a large dialog on the projects page.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActionIcon, Anchor, Badge, Box, Button, Group, Paper, SimpleGrid, Stack, Table, Tabs, Text, Title, Tooltip } from '@mantine/core';
-import { api, subscribe, ApiError, type Inspect, type Project, type TsboxEvent } from '../lib/api';
+import { api, subscribe, ApiError, type HealthCheckResult, type HealthStatus, type Inspect, type Project, type TsboxEvent } from '../lib/api';
 import { act, actCli, app, eventPath, useApp } from '../lib/state';
 import { ask } from '../lib/dialogs';
 import { useLiveStats, useNow } from '../lib/stats';
-import { bytes, cores, dateTime, since, isFailure } from '../lib/format';
+import { bytes, cores, dateTime, since, isFailure, relative } from '../lib/format';
 import { t, tx, txDetail } from '../lib/i18n';
 import { belongsTo, scriptFiles } from '../lib/boxfiles';
-import { httpHosts } from '../lib/hosts';
-import { BoxSites, type Discardable } from './BoxSites';
+import { httpHosts, routePaths } from '../lib/hosts';
+import { BoxSites, DirIcon, type Discardable } from './BoxSites';
 import { BoxLimits } from './BoxLimits';
 import { BoxUpdate } from './BoxUpdate';
 import { EmitDialog } from './EmitDialog';
@@ -18,7 +18,7 @@ import { BoxActions } from './BoxActions';
 import { LogViewer } from './LogViewer';
 import { EventList } from './EventList';
 import { Icon } from './Icon';
-import { Loading, Sparkline, StateBadge, ToneBadge, toneVar } from './ui';
+import { HealthBadge, Loading, Sparkline, StateBadge, ToneBadge, boxHealth, toneVar } from './ui';
 import { BigDialog } from './BigDialog';
 
 export interface Closable {
@@ -48,6 +48,8 @@ const BoxDetails = forwardRef<
 	const [upping, setUpping] = useState(false);
 	const [emitOpen, setEmitOpen] = useState(false);
 	const [openScript, setOpenScript] = useState<string | null>(null);
+	const [checks, setChecks] = useState<Record<string, HealthCheckResult>>({});
+	const [checking, setChecking] = useState(false);
 	const sites = useRef<Discardable>(null);
 	const limits = useRef<Discardable>(null);
 	const now = useNow();
@@ -136,6 +138,15 @@ const BoxDetails = forwardRef<
 		return true;
 	}
 
+	/** Runs the health checks of the running box now and keeps the result per script. */
+	async function checkHealth() {
+		setChecking(true);
+		const r = await act(t('health.checked'), () => api.checkHealth(name));
+		setChecking(false);
+		if (r) setChecks(Object.fromEntries(r.results.map((x) => [x.script, x])));
+		await load();
+	}
+
 	const close = async () => (await leave()) && onClose();
 	const header = (children: React.ReactNode, right?: React.ReactNode) => (
 		<Group px="lg" pt="md" pb={4} gap="sm" wrap="wrap">
@@ -180,6 +191,7 @@ const BoxDetails = forwardRef<
 	const myScripts = scriptFiles(project?.content, box.labels?.['tsbox.box']);
 	const boxKey = box.labels?.['tsbox.box'] ?? '';
 	const allowed = httpHosts(spec?.sdks);
+	const incoming = routePaths(box.name, box.endpoints, spec?.expose ?? box.expose);
 	let canEditSites = false;
 	if (a.canEdit && project?.content && boxKey) {
 		try {
@@ -203,6 +215,7 @@ const BoxDetails = forwardRef<
 					</Box>
 					<Title order={4}>{box.name}</Title>
 					<StateBadge state={box.state} />
+					{box.state === 'running' && <HealthBadge health={boxHealth(box.scripts)} />}
 					<Text size="xs" c="dimmed">
 						{meta}
 					</Text>
@@ -299,14 +312,22 @@ const BoxDetails = forwardRef<
 					</SimpleGrid>
 
 					<Paper withBorder radius="md" mt="md" className="bh-cq" style={{ overflow: 'hidden' }}>
-						<Text fw={600} size="sm" px="md" py="sm" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
-							{t('box.scripts')}
-						</Text>
+						<Group justify="space-between" px="md" py={6} mih={44} style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
+							<Text fw={600} size="sm">
+								{t('box.scripts')}
+							</Text>
+							{a.canEdit && box.state === 'running' && (
+								<Button size="xs" variant="default" leftSection={<Icon name="heartbeat" size={14} />} loading={checking} onClick={checkHealth}>
+									{t('health.checkNow')}
+								</Button>
+							)}
+						</Group>
 						<Table className="bh-table bh-t-scr" verticalSpacing="xs" highlightOnHover>
 								<Table.Thead>
 									<Table.Tr>
 										<Table.Th>{t('box.col.script')}</Table.Th>
 										<Table.Th>{t('boxes.col.state')}</Table.Th>
+										<Table.Th>{t('health.col')}</Table.Th>
 										<Table.Th>{t('boxes.col.cpu')}</Table.Th>
 										<Table.Th>RSS</Table.Th>
 										<Table.Th>{t('box.col.heap')}</Table.Th>
@@ -356,6 +377,9 @@ const BoxDetails = forwardRef<
 															{t('box.droppedLines', { n: s.droppedLogLines })}
 														</Text>
 													)}
+												</Table.Td>
+												<Table.Td style={{ whiteSpace: 'normal' }}>
+													<HealthCell health={s.health} check={checks[s.name]} now={now} />
 												</Table.Td>
 												<Table.Td>{m ? cores(m.cpuCores) : '–'}</Table.Td>
 												<Table.Td>{m ? bytes(m.rss) : '–'}</Table.Td>
@@ -430,12 +454,22 @@ const BoxDetails = forwardRef<
 									</Group>
 									<Text size="xs" mt="sm">
 										<Text span c="dimmed">
-											{t('sites.title')}:
+											{t('sites.outgoing')}:
 										</Text>{' '}
 										<Text span ff="monospace">
 											{allowed.length ? allowed.join(', ') : t('sites.noneShort')}
 										</Text>
 									</Text>
+									{incoming.length > 0 && (
+										<Text size="xs" mt={4}>
+											<Text span c="dimmed">
+												{t('expose.reach')}:
+											</Text>{' '}
+											<Text span ff="monospace">
+												{incoming.join(', ')}
+											</Text>
+										</Text>
+									)}
 									{!!box.envSecrets?.length && (
 										<Text size="xs" c="dimmed" mt="sm">
 											{t('box.secrets', { names: box.envSecrets.join(', ') })}
@@ -464,15 +498,21 @@ const BoxDetails = forwardRef<
 							content={project?.content}
 							boxKey={boxKey}
 							running={box.state === 'running' ? httpHosts(box.sdks) : null}
+							boxName={box.name}
+							runningExpose={box.state === 'running' ? !!box.expose : undefined}
 							isolated={box.isolated}
 							busy={upping}
 							onSave={saveFile}
 						/>
 					) : (
-						<Paper withBorder radius="md" p="md" maw={760}>
-							<Text size="sm" fw={600}>
-								{t('sites.title')}
-							</Text>
+						<Stack gap="sm" maw={760}>
+						<Paper withBorder radius="md" p="md">
+							<Group gap="xs">
+								<DirIcon dir="outbound" />
+								<Text size="sm" fw={600}>
+									{t('sites.outgoing')}
+								</Text>
+							</Group>
 							{allowed.length ? (
 								<Group gap={6} mt="sm">
 									{allowed.map((h) => (
@@ -487,6 +527,28 @@ const BoxDetails = forwardRef<
 								</Text>
 							)}
 						</Paper>
+						<Paper withBorder radius="md" p="md">
+							<Group gap="xs">
+								<DirIcon dir="inbound" />
+								<Text size="sm" fw={600}>
+									{t('sites.incoming')}
+								</Text>
+							</Group>
+							{incoming.length ? (
+								<Group gap={6} mt="sm">
+									{incoming.map((p) => (
+										<Badge key={p} variant="default" tt="none" ff="monospace">
+											{p}
+										</Badge>
+									))}
+								</Group>
+							) : (
+								<Text size="xs" c="dimmed" mt="xs">
+									{t('expose.none')}
+								</Text>
+							)}
+						</Paper>
+						</Stack>
 					)}
 				</Box>
 				{showLimits && (
@@ -514,6 +576,42 @@ const BoxDetails = forwardRef<
 		</>
 	);
 });
+
+const checkTone = { ok: 'ok', fail: 'bad', none: 'idle', not_running: 'idle' } as const;
+
+/** Health of a script and the result of the last "check now". */
+function HealthCell({ health, check, now }: { health?: HealthStatus; check?: HealthCheckResult; now: number }) {
+	if (!health && !check)
+		return (
+			<Text size="xs" c="dimmed">
+				–
+			</Text>
+		);
+	return (
+		<Stack gap={2}>
+			<Group gap={6} wrap="nowrap">
+				{health ? <HealthBadge health={health} /> : null}
+				{health?.lastCheck && (
+					<Text size="xs" c="dimmed" title={dateTime(health.lastCheck)}>
+						{relative(health.lastCheck, now)}
+					</Text>
+				)}
+			</Group>
+			{health?.state === 'unhealthy' && health.lastError && !check && (
+				<Text size="xs" c={toneVar('bad')} ff="monospace" style={{ wordBreak: 'break-word' }}>
+					{health.lastError}
+				</Text>
+			)}
+			{check && (
+				<Text size="xs" c={toneVar(checkTone[check.result as keyof typeof checkTone] ?? 'idle')} style={{ wordBreak: 'break-word' }}>
+					{t(`health.result.${check.result}` as 'health.result.ok')}
+					{check.tookMs !== undefined ? ` · ${check.tookMs} ms` : ''}
+					{check.message ? ` · ${check.message}` : ''}
+				</Text>
+			)}
+		</Stack>
+	);
+}
 
 function KV({ k, v }: { k: string; v: React.ReactNode }) {
 	return (

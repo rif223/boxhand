@@ -50,6 +50,33 @@ func TestApplyBoxUpdate(t *testing.T) {
 	}
 }
 
+func TestApplyBoxUpdateHealth(t *testing.T) {
+	s := tsbox.BoxSpec{Scripts: []tsbox.ScriptSpec{{Name: "main"}}}
+	up := boxUpdate{Health: map[string]*healthReq{"main": {Interval: "10s", Timeout: "2s", Retries: 5, StartPeriod: "1m", OnUnhealthy: "restart"}}}
+	if msg := applyBoxUpdate(&s, up); msg != "" {
+		t.Fatal(msg)
+	}
+	want := tsbox.HealthCheck{Interval: 10 * time.Second, Timeout: 2 * time.Second, Retries: 5, StartPeriod: time.Minute, OnUnhealthy: tsbox.HealthActionRestart}
+	if h := s.Scripts[0].Health; h == nil || *h != want {
+		t.Fatalf("health: %+v", h)
+	}
+	var off boxUpdate
+	if err := json.Unmarshal([]byte(`{"health":{"main":null}}`), &off); err != nil {
+		t.Fatal(err)
+	}
+	if msg := applyBoxUpdate(&s, off); msg != "" || s.Scripts[0].Health != nil {
+		t.Fatalf("removing the check: %q %+v", msg, s.Scripts[0].Health)
+	}
+	for _, bad := range []healthReq{{Interval: "500ms"}, {Interval: "10s", Timeout: "20s"}, {Retries: 101}, {OnUnhealthy: "kill"}, {StartPeriod: "soon"}} {
+		if msg := applyBoxUpdate(&s, boxUpdate{Health: map[string]*healthReq{"main": &bad}}); msg == "" {
+			t.Errorf("%+v accepted", bad)
+		}
+	}
+	if msg := applyBoxUpdate(&s, boxUpdate{Health: map[string]*healthReq{"other": {}}}); msg == "" {
+		t.Error("unknown script accepted")
+	}
+}
+
 func TestEmitPayload(t *testing.T) {
 	if b, msg := emitPayload(boxEmit{Topic: " ping ", Data: `{"n":1}`}); msg != "" || string(b) != `{"data":{"n":1},"topic":"ping"}` {
 		t.Fatalf("%s %q", b, msg)

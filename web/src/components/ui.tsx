@@ -1,7 +1,8 @@
 // Small shared building blocks: badges, tags, headers, meters, sparklines, empty states.
 import type { ReactNode } from 'react';
 import { ActionIcon, Badge, Box, Center, Group, Paper, Progress, Stack, Text, ThemeIcon, Title, Tooltip, type MantineColor } from '@mantine/core';
-import { stateTone } from '../lib/format';
+import { healthTone, stateTone } from '../lib/format';
+import type { HealthStatus } from '../lib/api';
 import { t, tx } from '../lib/i18n';
 import { Icon } from './Icon';
 
@@ -34,8 +35,80 @@ export function StateBadge({ state }: { state: string }) {
 	return <Status tone={stateTone(state)}>{tx('state', state)}</Status>;
 }
 
+/** Health of one script run; nothing if the script is not checked. */
+export function HealthBadge({ health }: { health?: HealthStatus }) {
+	if (!health) return null;
+	const tip = [health.lastError, health.failingStreak ? t('health.streak', { n: health.failingStreak }) : ''].filter(Boolean).join(' · ');
+	// The span anchors the tooltip. Mantine's badge clips its label (overflow: hidden), so its minimum width
+	// is ~0 and table cells shrink it to a dot; the span keeps it as wide as its text.
+	const badge = (
+		<span style={{ display: 'inline-flex', flexShrink: 0, minWidth: 'max-content' }}>
+			<ToneBadge tone={healthTone(health.state)} size="xs">
+				{t(`health.${health.state}` as 'health.healthy')}
+			</ToneBadge>
+		</span>
+	);
+	return tip ? (
+		<Tooltip label={tip} multiline maw={360}>
+			{badge}
+		</Tooltip>
+	) : (
+		badge
+	);
+}
+
+/**
+ * Health for a table column, written out like the status (like Dockhand's health column): a coloured dot and
+ * healthy / checking / unhealthy / no handler; a dash if nothing is checked. The tooltip adds the last error
+ * and the failed checks in a row.
+ */
+export function HealthCell({ health }: { health?: HealthStatus }) {
+	if (!health) {
+		return (
+			<Text span c="dimmed" fz="sm">
+				–
+			</Text>
+		);
+	}
+	const label = t(`health.${health.state}` as 'health.healthy');
+	const tip = [health.lastError, health.failingStreak ? t('health.streak', { n: health.failingStreak }) : ''].filter(Boolean).join(' · ');
+	const cell = <Status tone={healthTone(health.state)}>{label}</Status>;
+	return tip ? (
+		<Tooltip label={tip} multiline maw={360}>
+			<span style={{ display: 'inline-flex' }}>{cell}</span>
+		</Tooltip>
+	) : (
+		cell
+	);
+}
+
+/** The worst health of the scripts of a box (unhealthy before starting before healthy); undefined if none is checked. */
+export function boxHealth(scripts: { name: string; health?: HealthStatus }[]): HealthStatus | undefined {
+	const checked = scripts.filter((s) => s.health);
+	if (!checked.length) return undefined;
+	const order = ['unhealthy', 'starting', 'healthy', 'none'];
+	const worst = checked.reduce((a, b) => (order.indexOf(b.health!.state) < order.indexOf(a.health!.state) ? b : a));
+	const h = worst.health!;
+	return checked.length > 1 && h.lastError ? { ...h, lastError: `${worst.name}: ${h.lastError}` } : h;
+}
+
 /** A small ring gauge (0..100). */
-export function Ring({ pct, label, size = 48, tone }: { pct: number; label: string; size?: number; tone?: Tone }) {
+export function Ring({
+	pct,
+	label,
+	size = 48,
+	tone,
+	value,
+	thickness = 5
+}: {
+	pct: number;
+	label: string;
+	size?: number;
+	tone?: Tone;
+	/** Shown instead of the percentage, e.g. "61.0 MiB": the number on top, the unit small below (like Arcane). */
+	value?: string;
+	thickness?: number;
+}) {
 	const p = Math.max(0, Math.min(100, pct));
 	const color = tone ? toneVar(tone) : p >= 85 ? 'var(--bh-bad)' : p >= 65 ? 'var(--bh-warn)' : 'var(--mantine-primary-color-filled)';
 	return (
@@ -52,11 +125,20 @@ export function Ring({ pct, label, size = 48, tone }: { pct: number; label: stri
 			}}
 		>
 			<Box
-				style={{ width: size - 10, height: size - 10, borderRadius: '50%', background: 'var(--bh-panel)', display: 'grid', placeItems: 'center' }}
+				style={{ width: size - 2 * thickness, height: size - 2 * thickness, borderRadius: '50%', background: 'var(--bh-panel)', display: 'grid', placeItems: 'center' }}
 				ff="monospace"
 				fz={size >= 48 ? 11 : 10}
 			>
-				{Math.round(p)}%
+				{value ? (
+					<Box ta="center" style={{ lineHeight: 1 }}>
+						<div>{value.split(' ')[0]}</div>
+						<Box c="dimmed" fz={8} mt={1}>
+							{value.split(' ')[1] ?? ''}
+						</Box>
+					</Box>
+				) : (
+					`${Math.round(p)}%`
+				)}
 			</Box>
 		</Box>
 	);

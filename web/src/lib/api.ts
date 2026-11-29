@@ -18,6 +18,33 @@ export interface ExitStatus {
 	detail?: string;
 }
 
+export type HealthState = 'starting' | 'healthy' | 'unhealthy' | 'none';
+
+export interface HealthStatus {
+	state: HealthState;
+	failingStreak: number;
+	lastCheck?: string;
+	lastError?: string;
+}
+
+/** Health check of a script as Boxhand sends it: durations as text like 30s, empty = default. */
+export interface HealthConfig {
+	interval?: string;
+	timeout?: string;
+	retries?: number;
+	startPeriod?: string;
+	onUnhealthy?: 'none' | 'restart';
+}
+
+export interface HealthCheckResult {
+	script: string;
+	/** ok, fail, none (no health() handler) or not_running */
+	result: 'ok' | 'fail' | 'none' | 'not_running' | string;
+	message?: string;
+	tookMs?: number;
+	health?: HealthStatus;
+}
+
 export interface ScriptStatus {
 	name: string;
 	state: ScriptState;
@@ -27,10 +54,16 @@ export interface ScriptStatus {
 	sha256: string;
 	/** log lines over the rate limit since the box was created */
 	droppedLogLines?: number;
+	/** health of the current run; missing if it is not checked */
+	health?: HealthStatus;
 }
 
 export interface Box {
 	sdks?: { name: string; grants?: Record<string, string[]> }[];
+	/** reachable through the gateway of tsboxd at /<box>/ */
+	expose?: boolean;
+	/** endpoints the running scripts serve ("" = /<box>/, "admin" = /<box>/admin/) */
+	endpoints?: string[];
 	name: string;
 	driver: string;
 	isolated: boolean;
@@ -227,6 +260,8 @@ export interface BoxUpdate {
 	cpu?: number;
 	pids?: number;
 	params?: Record<string, string>;
+	/** new health check per script; null removes it */
+	health?: Record<string, HealthConfig | null>;
 }
 
 export interface RunRequest {
@@ -240,10 +275,14 @@ export interface RunRequest {
 	hosts?: string[];
 	/** schedules of the cron SDK, [name=]expression */
 	cron?: string[];
+	/** reachable through the gateway of tsboxd at /<box>/ */
+	expose?: boolean;
 	params?: string;
 	timeout?: string;
 	driver?: string;
 	rm?: boolean;
+	/** turns the health check on (empty fields = defaults) */
+	health?: HealthConfig;
 }
 
 export interface ActivityEntry {
@@ -441,6 +480,8 @@ export const api = {
 	boxScript: (name: string, script: string) => request<BoxScript>('GET', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`)),
 	writeBoxScript: (name: string, script: string, content: string) =>
 		request<void>('PUT', withEnv(`/boxes/${enc(name)}/script?script=${enc(script)}`), { content }),
+	checkHealth: (name: string, script?: string) =>
+		request<{ results: HealthCheckResult[] }>('POST', withEnv(`/boxes/${enc(name)}/health${script ? `?script=${enc(script)}` : ''}`)),
 	emit: (name: string, msg: { topic: string; data?: string; script?: string }) =>
 		request<{ delivered: number }>('POST', withEnv(`/boxes/${enc(name)}/emit`), msg),
 	remove: (name: string, force = false, env?: string) =>
@@ -473,6 +514,7 @@ export const api = {
 	removeSchedule: (id: string) => request<void>('DELETE', `/schedules/${enc(id)}`),
 	runSchedule: (id: string) => request<Schedule>('POST', `/schedules/${enc(id)}/run`),
 	storage: () => request<StorageArea[]>('GET', withEnv('/storage')),
+	network: () => request<NetworkView>('GET', withEnv('/network')),
 	storageData: (storage: string, script: string) =>
 		request<{ key: string; value: unknown; size: number }[]>('GET', withEnv(`/storage/${enc(storage)}/${enc(script)}`))
 };
@@ -535,4 +577,12 @@ export function subscribe<T>(
 		clearTimeout(timer);
 		es?.close();
 	};
+}
+
+/** The gateway and the exposed boxes of an environment, with the hosts the boxes may reach (GET /api/network). */
+export interface NetworkView {
+	/** address of the gateway (tsbox daemon --gateway); absent if it is off */
+	gateway?: string;
+	routes: { box: string; project?: string; state: string; path: string; endpoints: string[] }[];
+	outgoing: { box: string; project?: string; state: string; hosts: string[] }[];
 }

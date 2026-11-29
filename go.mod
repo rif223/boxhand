@@ -3,7 +3,7 @@ module github.com/boxhand/boxhand
 go 1.26.0
 
 require (
-	github.com/rif223/tsbox v0.4.1
+	github.com/rif223/tsbox v0.7.0
 	golang.org/x/crypto v0.53.0
 )
 

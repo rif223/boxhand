@@ -108,6 +108,8 @@ func toMessage(e *envs.Env, ev tsbox.Event) (notify.Message, bool) {
 		}
 	case tsbox.EventOOM:
 		m.Kind = "oom"
+	case tsbox.EventScriptUnhealthy:
+		m.Kind = "script_unhealthy"
 	case tsbox.EventCircuitOpen:
 		m.Kind = "circuit_open"
 	case tsbox.EventBoxQuarantined:
@@ -131,6 +133,7 @@ func toMessage(e *envs.Env, ev tsbox.Event) (notify.Message, bool) {
 var kindTitle = map[string]string{
 	"script_crash":     "Script crashed",
 	"oom":              "Out of memory",
+	"script_unhealthy": "Script unhealthy",
 	"circuit_open":     "Restarts stopped (circuit open)",
 	"box_quarantined":  "Box quarantined",
 	"box_failed":       "Box failed",

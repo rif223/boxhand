@@ -1,4 +1,4 @@
-// CPU, memory, process, restart and driver settings of one box, stored in tsbox.json.
+// CPU, memory, process, restart, driver and health check settings of one box, stored in tsbox.json.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Autocomplete, Button, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useApp } from '../lib/state';
@@ -7,11 +7,18 @@ import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { ToneBadge } from './ui';
 import type { Discardable } from './BoxSites';
+import type { HealthConfig } from '../lib/api';
+import { HealthFields, cleanHealth, healthError, healthFromSpec, healthKey, type SpecHealth } from './HealthFields';
 
 type Limits = { memory?: string; cpu?: number; pids?: number };
-type Def = { limits?: Limits; restart?: string; driver?: string };
-export type Spec = { limits?: { memory?: number; cpu?: number; pids?: number }; restart?: { mode?: string; maxFailures?: number }; driver?: string };
-type Form = { memory: string; cpu: number; pids: number; mode: string; max: number; driver: string };
+type Def = { limits?: Limits; restart?: string; driver?: string; scripts?: Record<string, { health?: HealthConfig }> };
+export type Spec = {
+	limits?: { memory?: number; cpu?: number; pids?: number };
+	restart?: { mode?: string; maxFailures?: number };
+	driver?: string;
+	scripts?: { name: string; health?: SpecHealth }[];
+};
+type Form = { memory: string; cpu: number; pids: number; mode: string; max: number; driver: string; health: Record<string, HealthConfig | null> };
 
 function parse(content?: string): { boxes?: Record<string, Def> } | null {
 	try {
@@ -23,14 +30,17 @@ function parse(content?: string): { boxes?: Record<string, Def> } | null {
 }
 function fromDef(d: Def | undefined): Form {
 	const [mode, max] = (d?.restart ?? 'no').split(':');
-	return { memory: d?.limits?.memory ?? '128Mi', cpu: d?.limits?.cpu ?? 0.5, pids: d?.limits?.pids ?? 64, mode, max: Number(max) || 5, driver: d?.driver ?? '' };
+	const health = Object.fromEntries(Object.entries(d?.scripts ?? {}).map(([n, sc]) => [n, sc && typeof sc === 'object' && sc.health && typeof sc.health === 'object' ? { ...sc.health } : null]));
+	return { memory: d?.limits?.memory ?? '128Mi', cpu: d?.limits?.cpu ?? 0.5, pids: d?.limits?.pids ?? 64, mode, max: Number(max) || 5, driver: d?.driver ?? '', health };
 }
 const toBytes = (v: string) => {
 	const m = /^(\d+)(Ki|Mi|Gi)?$/.exec(v.trim());
 	return m ? Number(m[1]) * ({ Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3 }[m[2] ?? ''] ?? 1) : NaN;
 };
 const restartOf = (f: Form) => (f.mode === 'on-failure' ? `on-failure:${f.max}` : f.mode);
-const same = (a: Form, b: Form) => a.memory.trim() === b.memory && +a.cpu === b.cpu && +a.pids === b.pids && restartOf(a) === restartOf(b) && a.driver === b.driver;
+const sameHealth = (a: Form['health'], b: Form['health']) => Object.keys({ ...a, ...b }).every((n) => healthKey(a[n]) === healthKey(b[n]) && !a[n] === !b[n]);
+const same = (a: Form, b: Form) =>
+	a.memory.trim() === b.memory && +a.cpu === b.cpu && +a.pids === b.pids && restartOf(a) === restartOf(b) && a.driver === b.driver && sameHealth(a.health, b.health);
 
 export const BoxLimits = forwardRef<
 	Discardable,
@@ -62,6 +72,7 @@ export const BoxLimits = forwardRef<
 	else if (!(Number.isInteger(+form.pids) && +form.pids >= 8 && +form.pids <= 4096)) invalid = t('limits.badPids');
 	else if (form.mode === 'on-failure' && !(Number.isInteger(+form.max) && +form.max >= 1 && +form.max <= 1000)) invalid = t('limits.badMax');
 	else if (!form.driver) invalid = t('limits.noDriver');
+	const healthInvalid = Object.values(form.health).some((h) => healthError(h));
 	const lowMemory = !invalid && toBytes(form.memory) < 128 * 1024 ** 2;
 
 	let needsUp = false;
@@ -72,16 +83,24 @@ export const BoxLimits = forwardRef<
 		const wanted = d.mode === 'on-failure' ? `on-failure:${d.max}` : d.mode;
 		// A box keeps the driver it was created with.
 		const driverChanged = !!spec.driver && !!d.driver && d.driver !== spec.driver;
-		needsUp = toBytes(d.memory) !== spec.limits?.memory || d.cpu !== spec.limits?.cpu || d.pids !== spec.limits?.pids || wanted !== running || driverChanged;
+		const runningHealth = Object.fromEntries((spec.scripts ?? []).map((sc) => [sc.name, healthFromSpec(sc.health)]));
+		const healthChanged = Object.keys(d.health).some((n) => n in runningHealth && healthKey(d.health[n]) !== healthKey(runningHealth[n]));
+		needsUp = toBytes(d.memory) !== spec.limits?.memory || d.cpu !== spec.limits?.cpu || d.pids !== spec.limits?.pids || wanted !== running || driverChanged || healthChanged;
 	}
 
 	async function save(thenUp: boolean) {
 		const j = parse(content);
 		const box = j?.boxes?.[boxKey];
-		if (!j || !box || invalid) return;
+		if (!j || !box || invalid || healthInvalid) return;
 		box.limits = { ...box.limits, memory: form.memory.trim(), cpu: +form.cpu, pids: +form.pids };
 		box.restart = restartOf(form);
 		box.driver = form.driver;
+		for (const [n, h] of Object.entries(form.health)) {
+			const sc = box.scripts?.[n];
+			if (!sc || typeof sc !== 'object') continue;
+			if (h) sc.health = cleanHealth(h);
+			else delete sc.health;
+		}
 		setSaving(true);
 		await onSave(JSON.stringify(j, null, 2) + (content?.endsWith('\n') ? '\n' : ''), thenUp);
 		setSaving(false);
@@ -120,18 +139,35 @@ export const BoxLimits = forwardRef<
 					</Text>
 				) : null}
 			</Paper>
+			{Object.keys(form.health).length > 0 && (
+				<Paper withBorder radius="md" p="md">
+					<Text size="sm" fw={600} mb="sm">
+						{t('health.title')}
+					</Text>
+					<Stack gap="md">
+						{Object.keys(form.health).map((n) => (
+							<HealthFields
+								key={n}
+								label={Object.keys(form.health).length > 1 ? `${t('health.enable')} · ${n}` : undefined}
+								value={form.health[n]}
+								onChange={(v) => setForm((f) => ({ ...f, health: { ...f.health, [n]: v } }))}
+							/>
+						))}
+					</Stack>
+				</Paper>
+			)}
 			<Group justify="flex-end" gap="xs">
 				{needsUp && !changed && (
 					<Text size="xs" c="orange" mr="auto">
 						{t('limits.pending')}
 					</Text>
 				)}
-				<Button variant="default" leftSection={<Icon name="save" size={14} />} disabled={!changed || !!invalid || saving || busy} onClick={() => save(false)}>
+				<Button variant="default" leftSection={<Icon name="save" size={14} />} disabled={!changed || !!invalid || healthInvalid || saving || busy} onClick={() => save(false)}>
 					{t('common.save')}
 				</Button>
 				<Button
 					leftSection={<Icon name="up" size={14} />}
-					disabled={(!changed && !needsUp) || !!invalid || saving || busy || !a.info?.cliFound}
+					disabled={(!changed && !needsUp) || !!invalid || healthInvalid || saving || busy || !a.info?.cliFound}
 					onClick={() => (changed ? save(true) : onSave(content ?? '', true))}
 				>
 					{changed ? t('projects.saveUp') : t('projects.up')}

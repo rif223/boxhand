@@ -2,15 +2,16 @@
 // keeps running until the new specification is built and checked.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { Autocomplete, Button, Group, NumberInput, Paper, SimpleGrid, Stack, Text, Textarea } from '@mantine/core';
-import { api, type Inspect } from '../lib/api';
+import { api, type HealthConfig, type Inspect } from '../lib/api';
 import { act } from '../lib/state';
 import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { ToneBadge } from './ui';
 import type { Discardable } from './BoxSites';
+import { HealthFields, cleanHealth, healthError, healthFromSpec, healthKey, type SpecHealth } from './HealthFields';
 
-type Script = { name: string; params?: unknown };
-type Form = { memory: string; cpu: number; pids: number; params: Record<string, string> };
+type Script = { name: string; params?: unknown; health?: SpecHealth };
+type Form = { memory: string; cpu: number; pids: number; params: Record<string, string>; health: Record<string, HealthConfig | null> };
 
 const toBytes = (v: string) => {
 	const m = /^(\d+)(Ki|Mi|Gi)?$/.exec(v.trim());
@@ -37,7 +38,8 @@ function fromBox(box: Inspect): Form {
 		memory: box.limits.memory ? toSize(box.limits.memory) : '',
 		cpu: box.limits.cpu,
 		pids: box.limits.pids,
-		params: Object.fromEntries(scripts.map((s) => [s.name, paramsText(s.params)]))
+		params: Object.fromEntries(scripts.map((s) => [s.name, paramsText(s.params)])),
+		health: Object.fromEntries(scripts.map((s) => [s.name, healthFromSpec(s.health)]))
 	};
 }
 
@@ -67,8 +69,9 @@ export const BoxUpdate = forwardRef<Discardable, { box: Inspect; onDirty?: (d: b
 	useImperativeHandle(ref, () => ({ discard: () => setForm(current) }));
 
 	const changedParams = Object.keys(form.params).filter((n) => canon(form.params[n]) !== canon(current.params[n] ?? ''));
+	const changedHealth = Object.keys(form.health).filter((n) => healthKey(form.health[n]) !== healthKey(current.health[n]));
 	const memoryChanged = toBytes(form.memory) !== box.limits.memory;
-	const changed = memoryChanged || +form.cpu !== current.cpu || +form.pids !== current.pids || changedParams.length > 0;
+	const changed = memoryChanged || +form.cpu !== current.cpu || +form.pids !== current.pids || changedParams.length > 0 || changedHealth.length > 0;
 	useEffect(() => onDirty?.(changed), [changed]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	let invalid: string | null = null;
@@ -76,7 +79,7 @@ export const BoxUpdate = forwardRef<Discardable, { box: Inspect; onDirty?: (d: b
 	else if (!(+form.cpu >= 0.1 && +form.cpu <= 64)) invalid = t('limits.badCpu');
 	else if (!(Number.isInteger(+form.pids) && +form.pids >= 8 && +form.pids <= 4096)) invalid = t('limits.badPids');
 	const paramErrors = Object.fromEntries(Object.entries(form.params).map(([n, v]) => [n, jsonError(v)]));
-	const anyParamError = Object.values(paramErrors).some(Boolean);
+	const anyParamError = Object.values(paramErrors).some(Boolean) || Object.values(form.health).some((h) => healthError(h));
 
 	async function save() {
 		if (invalid || anyParamError) return;
@@ -86,7 +89,8 @@ export const BoxUpdate = forwardRef<Discardable, { box: Inspect; onDirty?: (d: b
 				memory: memoryChanged ? form.memory.trim() : undefined,
 				cpu: +form.cpu !== current.cpu ? +form.cpu : undefined,
 				pids: +form.pids !== current.pids ? +form.pids : undefined,
-				params: changedParams.length ? Object.fromEntries(changedParams.map((n) => [n, form.params[n]])) : undefined
+				params: changedParams.length ? Object.fromEntries(changedParams.map((n) => [n, form.params[n]])) : undefined,
+				health: changedHealth.length ? Object.fromEntries(changedHealth.map((n) => [n, form.health[n] ? cleanHealth(form.health[n]!) : null])) : undefined
 			})
 		);
 		setSaving(false);
@@ -136,6 +140,23 @@ export const BoxUpdate = forwardRef<Discardable, { box: Inspect; onDirty?: (d: b
 								}}
 								placeholder='{"n": 1}'
 								error={paramErrors[n]}
+							/>
+						))}
+					</Stack>
+				</Paper>
+			)}
+			{Object.keys(form.health).length > 0 && (
+				<Paper withBorder radius="md" p="md">
+					<Text size="sm" fw={600} mb="sm">
+						{t('health.title')}
+					</Text>
+					<Stack gap="md">
+						{Object.keys(form.health).map((n) => (
+							<HealthFields
+								key={n}
+								label={Object.keys(form.health).length > 1 ? `${t('health.enable')} · ${n}` : undefined}
+								value={form.health[n]}
+								onChange={(v) => setForm((f) => ({ ...f, health: { ...f.health, [n]: v } }))}
 							/>
 						))}
 					</Stack>

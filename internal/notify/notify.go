@@ -22,7 +22,7 @@ import (
 )
 
 // Event kinds a channel can subscribe to.
-var Kinds = []string{"script_crash", "oom", "circuit_open", "box_quarantined", "box_failed", "integrity_failed", "violation", "schedule_failed"}
+var Kinds = []string{"script_crash", "oom", "script_unhealthy", "circuit_open", "box_quarantined", "box_failed", "integrity_failed", "violation", "schedule_failed"}
 
 // Channel types.
 var Types = []string{"ntfy", "discord", "slack", "gotify", "webhook"}

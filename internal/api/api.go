@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/boxes/{name}", s.inspectBox)
 	mux.HandleFunc("POST /api/boxes/{name}/{action}", s.boxAction)
 	mux.HandleFunc("POST /api/boxes/{name}/emit", s.emitBox)
+	mux.HandleFunc("POST /api/boxes/{name}/health", s.checkHealth)
 	mux.HandleFunc("PUT /api/boxes/{name}", s.updateBox)
 	mux.HandleFunc("GET /api/boxes/{name}/script", s.readBoxScript)
 	mux.HandleFunc("PUT /api/boxes/{name}/script", s.writeBoxScript)
@@ -131,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/schedules/{id}", s.removeSchedule)
 	mux.HandleFunc("POST /api/schedules/{id}/run", s.runScheduleNow)
 	mux.HandleFunc("GET /api/storage", s.listStorage)
+	mux.HandleFunc("GET /api/network", s.network)
 	mux.HandleFunc("GET /api/storage/{storage}/{script}", s.readStorage)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

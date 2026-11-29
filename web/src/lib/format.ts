@@ -48,8 +48,22 @@ export function dateTime(t: string | undefined): string {
  * A problem is counted on top of running/stopped, because a box can run with a broken script.
  * Mirrors summarize in internal/api/dashboard.go.
  */
-export function boxHasProblem(b: { state: string; scripts: { state: string }[] }) {
-	return ['failed', 'quarantined'].includes(b.state) || b.scripts.some((s) => s.state === 'broken' || s.state === 'backoff');
+export function boxHasProblem(b: { state: string; scripts: { state: string; health?: { state: string } }[] }) {
+	return ['failed', 'quarantined'].includes(b.state) || b.scripts.some((s) => s.state === 'broken' || s.state === 'backoff' || s.health?.state === 'unhealthy');
+}
+
+/** Severity of a health state of tsbox. */
+export function healthTone(state: string | undefined): 'ok' | 'warn' | 'bad' | 'idle' | 'busy' {
+	switch (state) {
+		case 'healthy':
+			return 'ok';
+		case 'starting':
+			return 'busy';
+		case 'unhealthy':
+			return 'bad';
+		default:
+			return 'idle';
+	}
 }
 
 export function stateTone(state: string): 'ok' | 'warn' | 'bad' | 'idle' | 'busy' {
@@ -86,6 +100,7 @@ export function eventTone(kind: string, reason?: string): 'ok' | 'warn' | 'bad' 
 		case 'integrity_failed':
 		case 'circuit_open':
 		case 'box_quarantined':
+		case 'script_unhealthy':
 			return 'bad';
 		case 'restart_scheduled':
 			return 'warn';
@@ -95,6 +110,7 @@ export function eventTone(kind: string, reason?: string): 'ok' | 'warn' | 'bad' 
 		case 'box_started':
 		case 'script_started':
 		case 'script_ready':
+		case 'script_healthy':
 		case 'box_created':
 		case 'box_updated':
 			return 'ok';

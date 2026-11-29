@@ -31,7 +31,7 @@ import (
 const remoteSep = "~"
 
 // envScoped are the API paths whose ?env= selects the daemon.
-var envScoped = []string{"/api/boxes", "/api/logs", "/api/stats", "/api/events", "/api/run", "/api/sdks", "/api/storage"}
+var envScoped = []string{"/api/boxes", "/api/logs", "/api/stats", "/api/events", "/api/run", "/api/sdks", "/api/storage", "/api/network"}
 
 func isRemote(e *envs.Env) bool { return e != nil && e.Kind == envs.KindRemote }
 

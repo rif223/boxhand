@@ -33,6 +33,7 @@ export const navGroups: { label: Key; items: NavItem[] }[] = [
 		label: 'nav.group.resources',
 		items: [
 			{ href: '/storage', label: 'nav.storage', icon: 'database' },
+			{ href: '/network', label: 'nav.network', icon: 'network' },
 			{ href: '/sdks', label: 'nav.sdks', icon: 'plug' }
 		]
 	}
@@ -247,7 +248,7 @@ export function Shell() {
 
 	const env = a.env;
 	const d = env?.daemon;
-	const needsDaemon = ['/logs', '/storage'].some((p) => location.pathname.startsWith(p));
+	const needsDaemon = ['/logs', '/storage', '/network'].some((p) => location.pathname.startsWith(p));
 	const showNoDaemon = !a.loading && !!env && !d && needsDaemon;
 
 	return (

@@ -6,6 +6,7 @@ import {
 	IconLogout, IconMenu2, IconMoon, IconPencil, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlug, IconPlus, IconRefresh,
 	IconRocket, IconRotateClockwise, IconSearch, IconSelector, IconSend, IconSettings, IconShieldCheck, IconStack2, IconSun,
 	IconTag, IconTerminal2, IconTextWrap, IconTrash, IconUpload, IconUser, IconUsers, IconWifi, IconX, IconDeviceFloppy, IconCapsule,
+	IconHeartbeat, IconArrowDownLeft, IconArrowUpRight, IconNetwork, IconCopy,
 	type Icon as TablerIcon
 } from '@tabler/icons-react';
 
@@ -19,7 +20,8 @@ const map: Record<string, TablerIcon> = {
 	plus: IconPlus, refresh: IconRefresh, rocket: IconRocket, restart: IconRotateClockwise, search: IconSearch,
 	chevrons: IconSelector, send: IconSend, settings: IconSettings, shield: IconShieldCheck, layers: IconStack2, sun: IconSun,
 	tag: IconTag, logs: IconTerminal2, wrap: IconTextWrap, trash: IconTrash, up: IconUpload, user: IconUser, users: IconUsers,
-	wifi: IconWifi, x: IconX, save: IconDeviceFloppy, capsule: IconCapsule
+	wifi: IconWifi, x: IconX, save: IconDeviceFloppy, capsule: IconCapsule,
+	heartbeat: IconHeartbeat, inbound: IconArrowDownLeft, outbound: IconArrowUpRight, network: IconNetwork, copy: IconCopy
 };
 
 export function Icon({ name, size = 16, color, stroke = 1.75 }: { name: string; size?: number; color?: string; stroke?: number }) {

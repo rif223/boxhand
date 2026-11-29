@@ -4,13 +4,14 @@ import { Anchor, Box, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/cor
 import type { Box as BoxT } from '../lib/api';
 import { bytes, cores, isFailure, since, stateTone } from '../lib/format';
 import { t, tx } from '../lib/i18n';
-import { Dot, Meter, Tag, ToneBadge, toneVar, type Tone } from './ui';
+import { Dot, HealthBadge, Meter, Tag, ToneBadge, boxHealth, toneVar, type Tone } from './ui';
 import { DriverLabel } from './BoxDetails';
 
 export function BoxCapsule({ box, cpu, memory, now = Date.now(), onOpen, maxScripts = 6, selected = false, actions }: { box: BoxT; cpu?: number; memory?: number; now?: number; onOpen?: () => void; maxScripts?: number; selected?: boolean; actions?: ReactNode }) {
-	let tone: Tone = stateTone(box.state);
-	if (tone === 'ok' && box.scripts.some((s) => s.state === 'broken' || s.state === 'backoff')) tone = 'warn';
 	const running = box.state === 'running';
+	let tone: Tone = stateTone(box.state);
+	if (tone === 'ok' && box.scripts.some((s) => s.state === 'broken' || s.state === 'backoff' || s.health?.state === 'unhealthy')) tone = 'warn';
+	const health = running ? boxHealth(box.scripts) : undefined;
 	const memPct = memory && box.limits.memory ? Math.min(100, (memory / box.limits.memory) * 100) : 0;
 	const cpuPct = cpu !== undefined && box.limits.cpu ? Math.min(100, (cpu / box.limits.cpu) * 100) : 0;
 	const project = box.labels?.['tsbox.project'];
@@ -32,6 +33,7 @@ export function BoxCapsule({ box, cpu, memory, now = Date.now(), onOpen, maxScri
 				<Anchor component="button" fw={600} c="var(--mantine-color-text)" truncate style={{ flex: 1, textAlign: 'left' }} onClick={onOpen}>
 					{box.name}
 				</Anchor>
+				<HealthBadge health={health} />
 				<ToneBadge tone={tone} dot>
 					{tx('state', box.state)}
 				</ToneBadge>
@@ -62,6 +64,11 @@ export function BoxCapsule({ box, cpu, memory, now = Date.now(), onOpen, maxScri
 							<Text size="xs" ff="monospace" truncate style={{ flex: 1 }}>
 								{s.name}
 							</Text>
+							{s.health?.state === 'unhealthy' && (
+								<Text size="10px" c="red" title={s.health.lastError}>
+									{t('health.unhealthy')}
+								</Text>
+							)}
 							<Text size="11px" c={st === 'ok' ? 'dimmed' : toneVar(st)}>
 								{tx('state', s.state)}
 							</Text>

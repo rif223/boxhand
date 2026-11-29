@@ -19,7 +19,7 @@ type dashCounts struct {
 	Running   int `json:"running"`  // running, even if a script has a problem
 	Stopped   int `json:"stopped"`  // created, exited, failed or quarantined
 	Failed    int `json:"failed"`   // failed or quarantined (also in Stopped)
-	Degraded  int `json:"degraded"` // not failed, but a script is broken or in backoff
+	Degraded  int `json:"degraded"` // not failed, but a script is broken, in backoff or unhealthy
 	Starting  int `json:"starting"` // starting or stopping
 	Total     int `json:"total"`
 	Scripts   int `json:"scripts"`
@@ -131,7 +131,7 @@ func summarize(ctx context.Context, e *envs.Env) dashEnv {
 			degraded := false
 			for _, sc := range b.Scripts {
 				d.Counts.Restarts += sc.Restarts
-				if sc.State == tsbox.ScriptBroken || sc.State == tsbox.ScriptBackoff {
+				if sc.State == tsbox.ScriptBroken || sc.State == tsbox.ScriptBackoff || sc.Health != nil && sc.Health.State == tsbox.HealthUnhealthy {
 					degraded = true
 				}
 			}

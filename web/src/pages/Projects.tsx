@@ -1,16 +1,17 @@
 // Projects with their boxes: table or cards, filters, bulk actions, a log panel and the box/project dialogs.
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Anchor, Box, Button, Checkbox, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { Anchor, Badge, Box, Button, Checkbox, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { api, subscribe, type Box as BoxT, type Project, type TsboxEvent } from '../lib/api';
 import { act, actCli, app, confirmIf, useApp } from '../lib/state';
 import { useLiveStats, useNow } from '../lib/stats';
 import { boxHasProblem, bytes, cores, since } from '../lib/format';
+import { routePaths } from '../lib/hosts';
 import { t, type Key } from '../lib/i18n';
 import { belongsTo as belongs } from '../lib/boxfiles';
 import { Icon } from '../components/Icon';
-import { Act, Empty, Loading, PageHeader, Sparkline, StateBadge, toneVar } from '../components/ui';
+import { Act, Empty, HealthCell, Loading, PageHeader, Ring, Sparkline, StateBadge, boxHealth, toneVar } from '../components/ui';
 import { LogViewer } from '../components/LogViewer';
 import { RunDialog } from '../components/RunDialog';
 import { BoxCapsule } from '../components/BoxCapsule';
@@ -25,6 +26,36 @@ type SortKey = 'name' | 'driver' | 'state' | 'scripts' | 'cpu' | 'mem' | 'restar
 type StateFilter = 'all' | 'running' | 'problems' | 'stopped';
 type Group = { id: string; project: Project | null; all: BoxT[]; boxes: BoxT[] };
 
+// Columns that give way, in this order, until the table fits its panel without scrolling sideways (like
+// Dockhand's container list). Box, status, health and stop/restart/details always stay; phones get cards.
+const fitOrder = ['trend', 'restarts', 'scripts', 'driver', 'uptime', 'ports', 'cpu', 'ram', 'acts'];
+
+/** Hides fitOrder columns (data-hide on the table) until the table is no wider than its panel. */
+function useFitColumns(wrap: React.RefObject<HTMLElement | null>, table: React.RefObject<HTMLTableElement | null>) {
+	useLayoutEffect(() => {
+		const box = wrap.current;
+		const tbl = table.current;
+		if (!box || !tbl) return;
+		const fit = () => {
+			let n = 0;
+			tbl.dataset.hide = '';
+			while (tbl.scrollWidth > box.clientWidth + 1 && n < fitOrder.length) {
+				n++;
+				tbl.dataset.hide = fitOrder.slice(0, n).join(' ');
+			}
+		};
+		fit();
+		// The panel changes with the window, the table with its content (boxes, stats, language).
+		const ro = new ResizeObserver(() => fit());
+		ro.observe(box);
+		ro.observe(tbl);
+		return () => ro.disconnect();
+	});
+}
+
+/** Share of a limit in percent (0 without a limit), as the dashboard's rings show it. */
+const pct = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0);
+
 const readyCount = (b: BoxT) => b.scripts.filter((s) => s.state === 'ready' || s.state === 'running').length;
 const restarts = (b: BoxT) => b.scripts.reduce((n, s) => n + s.restarts, 0);
 const stateOrder: Record<string, number> = { failed: 0, quarantined: 1, starting: 2, running: 3, stopping: 4, created: 5, exited: 6 };
@@ -32,11 +63,11 @@ const cols: [SortKey, Key][] = [
 	['name', 'boxes.col.box'],
 	['driver', 'boxes.col.driver'],
 	['state', 'boxes.col.state'],
-	['scripts', 'boxes.col.scripts'],
+	['uptime', 'boxes.col.uptime'],
+	['restarts', 'boxes.col.restarts'],
 	['cpu', 'boxes.col.cpu'],
 	['mem', 'boxes.col.ram'],
-	['restarts', 'boxes.col.restarts'],
-	['uptime', 'boxes.col.uptime']
+	['scripts', 'boxes.col.scripts']
 ];
 
 export function Projects() {
@@ -81,6 +112,9 @@ export function Projects() {
 	}, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const upRef = useRef(up);
+	const tableWrap = useRef<HTMLDivElement>(null);
+	const tableEl = useRef<HTMLTableElement>(null);
+	useFitColumns(tableWrap, tableEl);
 	upRef.current = up;
 	async function load() {
 		try {
@@ -250,9 +284,16 @@ export function Projects() {
 					<Act icon="play" label={t('common.start')} disabled={busy === b.name} onClick={() => run(b, 'start')} />
 				))}
 			{a.canEdit && <Act icon="restart" label={t('common.restart')} disabled={busy === b.name} onClick={() => run(b, 'restart')} />}
-			<Act icon="logs" label={t('boxes.openLogs')} active={logsFor === b.name} onClick={() => setLogsFor(logsFor === b.name ? null : b.name)} />
+			{/* bh-act-extra gives way when the table is narrow (data-hide "acts"); the box window has them too. */}
+			<span className="bh-act-extra">
+				<Act icon="logs" label={t('boxes.openLogs')} active={logsFor === b.name} onClick={() => setLogsFor(logsFor === b.name ? null : b.name)} />
+			</span>
 			<Act icon="external" label={t('boxes.details')} onClick={() => showBox(b.name)} />
-			{a.canEdit && <Act icon="trash" label={t('common.remove')} color="red" disabled={busy === b.name} onClick={() => run(b, 'remove')} />}
+			{a.canEdit && (
+				<span className="bh-act-extra">
+					<Act icon="trash" label={t('common.remove')} color="red" disabled={busy === b.name} onClick={() => run(b, 'remove')} />
+				</span>
+			)}
 		</>
 	);
 
@@ -306,7 +347,7 @@ export function Projects() {
 		['stopped', 'state.exited'],
 		['problems', 'boxes.problems']
 	];
-	const colCount = a.canEdit ? 11 : 10;
+	const colCount = a.canEdit ? 13 : 12;
 
 	return (
 		<Box className="bh-page">
@@ -434,8 +475,8 @@ export function Projects() {
 					})}
 				</Stack>
 			) : (
-				<Paper withBorder radius="md" className="bh-fill bh-cq">
-					<Table className="bh-table bh-t-proj" data-cb={a.canEdit ? 1 : 0} verticalSpacing={6} highlightOnHover>
+				<Paper withBorder radius="md" className="bh-fill bh-cq" ref={tableWrap}>
+					<Table ref={tableEl} className="bh-table bh-t-proj" data-cb={a.canEdit ? 1 : 0} verticalSpacing={6} highlightOnHover>
 						<Table.Thead>
 							<Table.Tr>
 								{a.canEdit && (
@@ -444,18 +485,32 @@ export function Projects() {
 									</Table.Th>
 								)}
 								{cols.map(([k, label]) => (
-									<Table.Th key={k} aria-sort={sortKey === k ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}>
-										<UnstyledButton onClick={() => sortBy(k)} fz="sm" fw={600}>
-											<Group gap={4} wrap="nowrap">
-												{t(label)}
-												<Text span size="9px" style={{ opacity: sortKey === k ? 1 : 0.25 }}>
-													{sortKey === k && sortDir === -1 ? '▼' : '▲'}
-												</Text>
-											</Group>
-										</UnstyledButton>
-									</Table.Th>
+									<Fragment key={k}>
+										<Table.Th className={`bh-c-${k}`} aria-sort={sortKey === k ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}>
+											<UnstyledButton onClick={() => sortBy(k)} fz="sm" fw={600}>
+												<Group gap={4} wrap="nowrap">
+													{t(label)}
+													<Text span size="9px" style={{ opacity: sortKey === k ? 1 : 0.25 }}>
+														{sortKey === k && sortDir === -1 ? '▼' : '▲'}
+													</Text>
+												</Group>
+											</UnstyledButton>
+										</Table.Th>
+											{/* Extra columns in Dockhand's order: health after the state, the trend after the RAM (like
+											    Net/Disk), the ports at the end before the actions. */}
+											{k === 'state' && (
+												<Table.Th fz="sm" fw={600}>
+													{t('health.col')}
+												</Table.Th>
+											)}
+											{k === 'mem' && <Table.Th className="bh-c-trend">{t('boxes.col.trend')}</Table.Th>}
+											{k === 'scripts' && (
+												<Table.Th fz="sm" fw={600} className="bh-c-ports">
+													{t('expose.col')}
+												</Table.Th>
+											)}
+									</Fragment>
 								))}
-								<Table.Th>{t('boxes.col.trend')}</Table.Th>
 								<Table.Th />
 							</Table.Tr>
 						</Table.Thead>
@@ -477,7 +532,6 @@ export function Projects() {
 										{gopen &&
 											g.boxes.map((b) => {
 												const s = live.latest[b.name]?.stats;
-												const cpuHot = !!s && b.limits.cpu > 0 && s.cpuCores / b.limits.cpu > 0.7;
 												const sel = logsFor === b.name || picked.includes(b.name);
 												return (
 													<Table.Tr key={b.name} bg={sel ? 'var(--mantine-primary-color-light)' : undefined}>
@@ -491,47 +545,56 @@ export function Projects() {
 																{b.name}
 															</Anchor>
 														</Table.Td>
-														<Table.Td>{b.driver ? <DriverLabel driver={b.driver} isolated={b.isolated} /> : '–'}</Table.Td>
+														<Table.Td className="bh-c-driver">{b.driver ? <DriverLabel driver={b.driver} isolated={b.isolated} /> : '–'}</Table.Td>
 														<Table.Td>
 															<StateBadge state={b.state} />
 														</Table.Td>
-														<Table.Td ff="monospace" fz="sm">
+														<Table.Td>
+															<HealthCell health={b.state === 'running' ? boxHealth(b.scripts) : undefined} />
+														</Table.Td>
+														<Table.Td ff="monospace" fz="sm" c="dimmed" className="bh-c-uptime">
+															{b.state === 'running' ? since(b.started, now) : '–'}
+														</Table.Td>
+														<Table.Td ff="monospace" fz="sm" className="bh-c-restarts" c={restarts(b) ? toneVar('warn') : undefined}>
+															{restarts(b)}
+														</Table.Td>
+														{/* Rings like the dashboard: share of the box limit, the values in the tooltip. */}
+														<Table.Td className="bh-c-cpu">
+															{s ? <Ring size={38} thickness={3} pct={pct(s.cpuCores, b.limits.cpu)} label={`CPU ${cores(s.cpuCores)} / ${cores(b.limits.cpu)}`} /> : '–'}
+														</Table.Td>
+														<Table.Td className="bh-c-mem">
+															{s ? <Ring size={38} thickness={3} pct={pct(s.memory, b.limits.memory)} value={bytes(s.memory)} label={`RAM ${bytes(s.memory)} / ${bytes(b.limits.memory)}`} /> : '–'}
+														</Table.Td>
+														<Table.Td w={96} className="bh-c-trend">
+															{b.state === 'running' && (live.history[b.name]?.cpu.length ?? 0) > 2 ? (
+																<Sparkline values={live.history[b.name].cpu} max={b.limits.cpu || 0} height={20} label="CPU" />
+															) : null}
+														</Table.Td>
+														<Table.Td ff="monospace" fz="sm" className="bh-c-scripts">
 															<Group gap={4} wrap="nowrap">
 																{/* One string: Mantine's Group drops falsy children, so a bare 0 would vanish. */}
 																{`${readyCount(b)}/${b.scripts.length}`}
-																{b.scripts.some((x) => x.state === 'broken' || x.state === 'backoff') && (
+																{b.scripts.some((x) => x.state === 'broken' || x.state === 'backoff' || x.health?.state === 'unhealthy') && (
 																	<Box c={toneVar('warn')} style={{ display: 'flex' }}>
 																		<Icon name="alert" size={13} />
 																	</Box>
 																)}
 															</Group>
 														</Table.Td>
-														<Table.Td ff="monospace" fz="sm" c={cpuHot ? toneVar('warn') : undefined}>
-															{s ? cores(s.cpuCores) : '–'}
-														</Table.Td>
-														<Table.Td ff="monospace" fz="sm">
-															{s ? (
-																<>
-																	{bytes(s.memory)}
-																	<Text span c="dimmed" inherit className="bh-ram-limit">
-																		{' '}
-																		/ {bytes(b.limits.memory)}
-																	</Text>
-																</>
+														<Table.Td className="bh-c-ports">
+															{routePaths(b.name, b.endpoints, b.expose).length ? (
+																<Stack gap={2} align="flex-start">
+																	{routePaths(b.name, b.endpoints, b.expose).map((p) => (
+																		<Badge key={p} variant="default" size="sm" radius="sm" tt="none" ff="monospace" fw={500} style={{ minWidth: 'max-content' }}>
+																			{p}
+																		</Badge>
+																	))}
+																</Stack>
 															) : (
-																'–'
+																<Text span c="dimmed" fz="sm">
+																	–
+																</Text>
 															)}
-														</Table.Td>
-														<Table.Td ff="monospace" fz="sm" c={restarts(b) ? toneVar('warn') : undefined}>
-															{restarts(b)}
-														</Table.Td>
-														<Table.Td ff="monospace" fz="sm" c="dimmed">
-															{b.state === 'running' ? since(b.started, now) : '–'}
-														</Table.Td>
-														<Table.Td w={96}>
-															{b.state === 'running' && (live.history[b.name]?.cpu.length ?? 0) > 2 ? (
-																<Sparkline values={live.history[b.name].cpu} max={b.limits.cpu || 0} height={20} label="CPU" />
-															) : null}
 														</Table.Td>
 														<Table.Td>
 															<Group gap={2} justify="flex-end" wrap="nowrap" className="bh-acts">

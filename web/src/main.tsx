@@ -17,6 +17,7 @@ import { Logs } from './pages/Logs';
 import { Schedules } from './pages/Schedules';
 import { Activity } from './pages/Activity';
 import { Storage } from './pages/Storage';
+import { Network } from './pages/Network';
 import { Sdks } from './pages/Sdks';
 import { SettingsPage } from './pages/Settings';
 
@@ -78,6 +79,7 @@ const router = createBrowserRouter([
 			{ path: '/schedules', element: <Schedules /> },
 			{ path: '/activity', element: <Activity /> },
 			{ path: '/storage', element: <Storage /> },
+			{ path: '/network', element: <Network /> },
 			{ path: '/sdks', element: <Sdks /> },
 			{ path: '/settings', element: <SettingsPage /> },
 			{ path: '*', element: <Navigate to="/" replace /> }

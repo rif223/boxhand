@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to Boxhand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions are the tags `v<version>`; changes before 0.1.0 are named by date.
+
+## [0.1.0] - 2026-11-29
+
+Needs tsbox 0.7.0 (`github.com/rif223/tsbox v0.7.0`).
+
+### Added
+
+- **Health checks (tsbox 0.5+):** health per script in the box window with "Check now"
+  (`POST /api/boxes/{name}/health`), a health column and badge in the box tables, unhealthy boxes count as
+  degraded on the dashboard. Health checks can be set in "Run script" and changed for a box (interval, timeout,
+  retries, start period, restart when unhealthy).
+- **Network page:** the gateway of tsboxd, the exposed boxes with their endpoints and URLs (copy), and the
+  websites each box may reach (`GET /api/network`, also for remote environments).
+- **Exposed boxes (tsbox 0.7):** "Reachable through the gateway" in "Run script" (`tsbox run --expose`) and a
+  switch for incoming HTTP next to the outgoing websites of a box (`"expose"` in `tsbox.json`); the paths of a
+  box (`/<box>/`, `/<box>/<endpoint>/`) show in the box window and in a Route column of the projects table.
+
+### Changed
+
+- The projects table follows Dockhand: columns Box, Driver, State, Health, Uptime, Restarts, CPU, RAM, Trend,
+  Scripts and Route, written out without horizontal scrolling; columns that do not fit are hidden.
+- CPU and RAM are shown as rings, as on the dashboard.
+- The actions of a box (stop, restart, …) are always visible, not only on hover.
+
+## 2026-11-28
+
+### Changed
+
+- Support tsbox 0.4.1.
+- README in English.
+
+## 2026-11-23
+
+### Added
+
+- First version of Boxhand.
