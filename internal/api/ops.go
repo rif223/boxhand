@@ -284,7 +284,7 @@ func (s *Server) runAction(ctx context.Context, sc schedule.Schedule) (string, e
 		}
 		switch sc.Action {
 		case "box.start":
-			b, err := c.Start(ctx, sc.Target, nil)
+			b, err := startFresh(ctx, c, sc.Target)
 			if err != nil {
 				return "", err
 			}
@@ -296,7 +296,7 @@ func (s *Server) runAction(ctx context.Context, sc schedule.Schedule) (string, e
 			}
 			return string(b.State), nil
 		case "box.restart":
-			b, err := c.Restart(ctx, sc.Target, 0)
+			b, err := restartFresh(ctx, c, sc.Target, 0)
 			if err != nil {
 				return "", err
 			}

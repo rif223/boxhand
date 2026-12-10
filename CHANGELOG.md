@@ -3,6 +3,23 @@
 All notable changes to Boxhand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are the tags `v<version>`; changes before 0.1.0 are named by date.
 
+## [0.3.0] - 2026-12-10
+
+Needs tsbox 0.9.0 (`github.com/rif223/tsbox v0.9.0`); works with tsboxd 0.7 or newer.
+
+### Fixed
+
+- **Edited files take effect again with tsbox 0.9:** tsboxd 0.9 builds a box from the snapshot of its scripts'
+  folder that a client uploaded (build contexts), not from the files. Updating, starting and restarting a box
+  (also from schedules) now uploads the folder again first, like the tsbox CLI, so files edited in the box window
+  are built. Against an older tsboxd nothing changes.
+
+### Changed
+
+- With a system daemon of tsbox 0.9, the `tsbox` CLI that Boxhand calls (`--tsbox`) has to be 0.9 too: an older
+  CLI sends scripts by path, which that daemon refuses. The system daemon of tsbox 0.8+ also refuses the `dev`
+  driver; Boxhand offers only the drivers the daemon reports as available.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

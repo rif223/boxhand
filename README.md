@@ -21,7 +21,7 @@ settings.
 ## Environments
 
 Every box picks its own driver (`driver` per box in `tsbox.json` or when running a script). A tsbox daemon on Linux
-can thus run `gvisor`, `firecracker` and `dev` at the same time. An environment is a daemon Boxhand talks to; add
+can thus run `gvisor`, `firecracker` and `dev` at the same time; the system daemon (tsbox 0.8+) refuses `dev`. An environment is a daemon Boxhand talks to; add
 several under **Settings → Environments**:
 
 - **Managed by Boxhand:** its own user daemon with its own state directory, optionally without idle shutdown.
@@ -55,7 +55,8 @@ address this also needs the one-time code from the start log. Roles: admin and r
 Platforms: Linux (system daemon via `/run/tsbox/tsboxd.sock`, group `tsbox`, or user daemon), macOS and Windows
 (user daemon, driver `dev` without isolation; Boxhand then shows a warning).
 
-**Security:** access to the tsbox socket equals root or docker-group rights. Boxhand therefore listens only locally
+**Security:** access to the tsbox socket equals the rights of the user `tsbox` (tsbox 0.9+; root with an older
+system daemon), like the docker group. Boxhand therefore listens only locally
 by default, checks the Host header on loopback (against DNS rebinding) and requires the header `X-Boxhand: 1` for
 mutating API calls (against CSRF). For remote access use HTTPS, directly or through a reverse proxy.
 
@@ -70,7 +71,7 @@ cd web && npm run dev         # Vite on :5173, forwards /api to :7878
 Examples in `examples/`:
 
 - **Projects** (a `tsbox.json` with one or more boxes, start with Up; driver `dev` so they run everywhere, on Linux
-  better set `gvisor` or `firecracker`):
+  better set `gvisor` or `firecracker`, which the system daemon requires):
   - `demo`: one box with a ticker script (kv + log) and a script that crashes on purpose
   - `shop`: three boxes (`orders`, `mailer`, `reports`); `reports` runs two scripts
   - `monitoring`: `heartbeat`, `checks` (two scripts, warnings and errors in the log) and `migrate`, a one-off job that is "exited" afterwards

@@ -26,7 +26,7 @@ import (
 	"github.com/boxhand/boxhand/web"
 )
 
-var version = "0.2.0-dev"
+var version = "0.3.0-dev"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "user" {
