@@ -167,6 +167,29 @@ export function EnvManager() {
 																		</Stack>
 																	]
 																]
+															: []) as [string, React.ReactNode][]),
+														...((d?.runtimes?.some((r) => r.installed)
+															? [
+																	[
+																		t('envs.runtimes'),
+																		<Stack gap={2}>
+																			{d.runtimes
+																				.filter((r) => r.installed)
+																				.map((r) => (
+																					<Group key={r.name} gap={6} wrap="nowrap">
+																						<Text size="xs" ff="monospace" c={r.allowed ? undefined : 'dimmed'}>
+																							{r.name}
+																						</Text>
+																						{(r.default || !r.allowed) && (
+																							<Text size="xs" c="dimmed">
+																								{t(r.default ? 'envs.runtimeDefault' : 'envs.runtimeOff')}
+																							</Text>
+																						)}
+																					</Group>
+																				))}
+																		</Stack>
+																	]
+																]
 															: []) as [string, React.ReactNode][])
 													]}
 												/>

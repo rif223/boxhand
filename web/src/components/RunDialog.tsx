@@ -6,6 +6,7 @@ import { actCli, app, useApp } from '../lib/state';
 import { t } from '../lib/i18n';
 import { normalizeHost } from '../lib/hosts';
 import { usableDrivers } from '../lib/drivers';
+import { choosableRuntimes, defaultRuntime } from '../lib/runtimes';
 import { Icon } from './Icon';
 import { Output } from './ui';
 import { HealthFields, cleanHealth, healthError } from './HealthFields';
@@ -22,6 +23,7 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const [params, setParams] = useState('');
 	const [rm, setRm] = useState(false);
 	const [driver, setDriver] = useState('');
+	const [runtime, setRuntime] = useState('');
 	const [hostsText, setHostsText] = useState('');
 	const [cronText, setCronText] = useState('');
 	const [expose, setExpose] = useState(false);
@@ -31,6 +33,8 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 	const [busy, setBusy] = useState(false);
 	const [output, setOutput] = useState<CliResult | null>(null);
 	const drivers = usableDrivers(a.env);
+	const runtimes = choosableRuntimes(a.env).map((r) => r.name);
+	const chosenRuntime = runtimes.includes(runtime) ? runtime : ''; // another environment may not have it
 
 	useEffect(() => {
 		if (!drivers.some((d) => d.name === driver)) setDriver(drivers[0]?.name ?? '');
@@ -63,7 +67,7 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 		setBusy(true);
 		setOutput(null);
 		const r = await actCli(t('run.started'), () =>
-			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, sdks: selected, hosts, cron, expose: expose || undefined, health: health ? cleanHealth(health) : undefined })
+			api.run({ entry: entry.trim(), name: name.trim(), memory, cpu, pids, restart, timeout: timeout.trim(), params, rm, driver, runtime: chosenRuntime || undefined, sdks: selected, hosts, cron, expose: expose || undefined, health: health ? cleanHealth(health) : undefined })
 		);
 		setBusy(false);
 		if (!r) return;
@@ -97,6 +101,16 @@ export function RunDialog({ open, onClose, onStarted }: { open: boolean; onClose
 						<TextInput label={t('run.name')} classNames={{ input: 'bh-mono' }} pattern="[a-z0-9\-]{1,48}" value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="hello" />
 						<Select label={t('run.restart')} allowDeselect={false} data={['no', 'on-failure:5', 'always']} value={restart} onChange={(v) => setRestart(v ?? 'no')} />
 						<Select label={t('run.driver')} required allowDeselect={false} data={drivers.map((d) => d.name)} value={driver || null} onChange={(v) => setDriver(v ?? '')} />
+						{runtimes.length > 0 && (
+						<Select
+								label={t('run.runtime')}
+								clearable
+								placeholder={t('run.runtimeDefault', { name: defaultRuntime(a.env) })}
+								data={runtimes}
+								value={chosenRuntime || null}
+								onChange={(v) => setRuntime(v ?? '')}
+							/>
+						)}
 					</SimpleGrid>
 					<SimpleGrid cols={3}>
 						<Select label={t('run.memory')} allowDeselect={false} data={['64Mi', '128Mi', '256Mi', '512Mi', '1Gi', '2Gi']} value={memory} onChange={(v) => setMemory(v ?? '128Mi')} />

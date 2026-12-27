@@ -1,8 +1,9 @@
-// CPU, memory, process, restart, driver and health check settings of one box, stored in tsbox.json.
+// CPU, memory, process, restart, driver, runtime and health check settings of one box, stored in tsbox.json.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Autocomplete, Button, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useApp } from '../lib/state';
 import { usableDrivers } from '../lib/drivers';
+import { choosableRuntimes, defaultRuntime } from '../lib/runtimes';
 import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { ToneBadge } from './ui';
@@ -11,14 +12,15 @@ import type { HealthConfig } from '../lib/api';
 import { HealthFields, cleanHealth, healthError, healthFromSpec, healthKey, type SpecHealth } from './HealthFields';
 
 type Limits = { memory?: string; cpu?: number; pids?: number };
-type Def = { limits?: Limits; restart?: string; driver?: string; scripts?: Record<string, { health?: HealthConfig }> };
+type Def = { limits?: Limits; restart?: string; driver?: string; runtime?: string; scripts?: Record<string, { health?: HealthConfig }> };
 export type Spec = {
 	limits?: { memory?: number; cpu?: number; pids?: number };
 	restart?: { mode?: string; maxFailures?: number };
 	driver?: string;
+	runtime?: string;
 	scripts?: { name: string; health?: SpecHealth }[];
 };
-type Form = { memory: string; cpu: number; pids: number; mode: string; max: number; driver: string; health: Record<string, HealthConfig | null> };
+type Form = { memory: string; cpu: number; pids: number; mode: string; max: number; driver: string; runtime: string; health: Record<string, HealthConfig | null> };
 
 function parse(content?: string): { boxes?: Record<string, Def> } | null {
 	try {
@@ -31,7 +33,7 @@ function parse(content?: string): { boxes?: Record<string, Def> } | null {
 function fromDef(d: Def | undefined): Form {
 	const [mode, max] = (d?.restart ?? 'no').split(':');
 	const health = Object.fromEntries(Object.entries(d?.scripts ?? {}).map(([n, sc]) => [n, sc && typeof sc === 'object' && sc.health && typeof sc.health === 'object' ? { ...sc.health } : null]));
-	return { memory: d?.limits?.memory ?? '128Mi', cpu: d?.limits?.cpu ?? 0.5, pids: d?.limits?.pids ?? 64, mode, max: Number(max) || 5, driver: d?.driver ?? '', health };
+	return { memory: d?.limits?.memory ?? '128Mi', cpu: d?.limits?.cpu ?? 0.5, pids: d?.limits?.pids ?? 64, mode, max: Number(max) || 5, driver: d?.driver ?? '', runtime: d?.runtime ?? '', health };
 }
 const toBytes = (v: string) => {
 	const m = /^(\d+)(Ki|Mi|Gi)?$/.exec(v.trim());
@@ -40,7 +42,7 @@ const toBytes = (v: string) => {
 const restartOf = (f: Form) => (f.mode === 'on-failure' ? `on-failure:${f.max}` : f.mode);
 const sameHealth = (a: Form['health'], b: Form['health']) => Object.keys({ ...a, ...b }).every((n) => healthKey(a[n]) === healthKey(b[n]) && !a[n] === !b[n]);
 const same = (a: Form, b: Form) =>
-	a.memory.trim() === b.memory && +a.cpu === b.cpu && +a.pids === b.pids && restartOf(a) === restartOf(b) && a.driver === b.driver && sameHealth(a.health, b.health);
+	a.memory.trim() === b.memory && +a.cpu === b.cpu && +a.pids === b.pids && restartOf(a) === restartOf(b) && a.driver === b.driver && a.runtime === b.runtime && sameHealth(a.health, b.health);
 
 export const BoxLimits = forwardRef<
 	Discardable,
@@ -83,9 +85,12 @@ export const BoxLimits = forwardRef<
 		const wanted = d.mode === 'on-failure' ? `on-failure:${d.max}` : d.mode;
 		// A box keeps the driver it was created with.
 		const driverChanged = !!spec.driver && !!d.driver && d.driver !== spec.driver;
+		// tsboxd stores the default as the runtime of a box that chose none.
+		const std = defaultRuntime(a.env);
+		const runtimeChanged = d.runtime ? d.runtime !== spec.runtime : !!spec.runtime && !!std && spec.runtime !== std;
 		const runningHealth = Object.fromEntries((spec.scripts ?? []).map((sc) => [sc.name, healthFromSpec(sc.health)]));
 		const healthChanged = Object.keys(d.health).some((n) => n in runningHealth && healthKey(d.health[n]) !== healthKey(runningHealth[n]));
-		needsUp = toBytes(d.memory) !== spec.limits?.memory || d.cpu !== spec.limits?.cpu || d.pids !== spec.limits?.pids || wanted !== running || driverChanged || healthChanged;
+		needsUp = toBytes(d.memory) !== spec.limits?.memory || d.cpu !== spec.limits?.cpu || d.pids !== spec.limits?.pids || wanted !== running || driverChanged || runtimeChanged || healthChanged;
 	}
 
 	async function save(thenUp: boolean) {
@@ -95,6 +100,8 @@ export const BoxLimits = forwardRef<
 		box.limits = { ...box.limits, memory: form.memory.trim(), cpu: +form.cpu, pids: +form.pids };
 		box.restart = restartOf(form);
 		box.driver = form.driver;
+		if (form.runtime) box.runtime = form.runtime;
+		else delete box.runtime;
 		for (const [n, h] of Object.entries(form.health)) {
 			const sc = box.scripts?.[n];
 			if (!sc || typeof sc !== 'object') continue;
@@ -109,6 +116,8 @@ export const BoxLimits = forwardRef<
 	const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
 	const driverOptions = [...drivers.map((d) => d.name)];
 	if (form.driver && !driverOptions.includes(form.driver)) driverOptions.push(form.driver);
+	const runtimeOptions = choosableRuntimes(a.env).map((r) => r.name);
+	if (form.runtime && !runtimeOptions.includes(form.runtime)) runtimeOptions.push(form.runtime);
 
 	return (
 		<Stack gap="sm" maw={760}>
@@ -128,6 +137,16 @@ export const BoxLimits = forwardRef<
 						<NumberInput label={t('limits.maxFailures')} min={1} max={1000} allowDecimal={false} value={form.max} onChange={(v) => set({ max: Number(v) })} />
 					)}
 					<Select label={t('run.driver')} allowDeselect={false} placeholder="–" data={driverOptions} value={form.driver || null} onChange={(v) => set({ driver: v ?? '' })} />
+					{runtimeOptions.length > 0 && (
+						<Select
+							label={t('run.runtime')}
+							clearable
+							placeholder={t('run.runtimeDefault', { name: defaultRuntime(a.env) })}
+							data={runtimeOptions}
+							value={form.runtime || null}
+							onChange={(v) => set({ runtime: v ?? '' })}
+						/>
+					)}
 				</SimpleGrid>
 				{invalid ? (
 					<Text size="xs" c="red" mt="sm" role="alert">

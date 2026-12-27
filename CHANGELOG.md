@@ -3,6 +3,22 @@
 All notable changes to Boxhand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are the tags `v<version>`; changes before 0.1.0 are named by date.
 
+## [0.4.0] - 2026-12-27
+
+Needs tsbox 0.10.1 (`github.com/rif223/tsbox v0.10.1`); works with tsboxd 0.7 or newer.
+
+### Added
+
+- **JavaScript runtimes (tsbox 0.10):** if the daemon allows a choice (`tsbox daemon --allow-runtime v8,quickjs,deno`),
+  "Run script" and the settings of a project's box offer the runtime; without one the box gets the daemon's default.
+  The box window shows the runtime of a running box, the environments page the runtimes of the image. A remote
+  environment needs Boxhand-Agent 0.4.0 to run a single script with a chosen runtime.
+
+### Changed
+
+- The examples no longer use `Deno.*`, so they run with every runtime (also `v8`, the default of new images).
+- The `tsbox` CLI that Boxhand calls (`--tsbox`) should have the version of the daemon: runtimes need 0.10.
+
 ## [0.3.0] - 2026-12-10
 
 Needs tsbox 0.9.0 (`github.com/rif223/tsbox v0.9.0`); works with tsboxd 0.7 or newer.

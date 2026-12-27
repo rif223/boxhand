@@ -7,5 +7,5 @@ import { log } from "@tsbox/log";
 log.info("crashy started");
 setTimeout(() => {
   log.error("something went wrong");
-  Deno.exit(1);
+  throw new Error("something went wrong"); // ends the script, with every runtime
 }, 5000);
