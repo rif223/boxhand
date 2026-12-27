@@ -3,6 +3,12 @@
 All notable changes to Boxhand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are the tags `v<version>`; changes before 0.1.0 are named by date.
 
+## [Unreleased]
+
+### Added
+
+- Boxhand is licensed under the MIT license.
+
 ## [0.4.0] - 2026-12-27
 
 Needs tsbox 0.10.1 (`github.com/rif223/tsbox v0.10.1`); works with tsboxd 0.7 or newer.

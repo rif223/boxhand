@@ -78,3 +78,7 @@ Examples in `examples/`:
   - `monitoring`: `heartbeat`, `checks` (two scripts, warnings and errors in the log) and `migrate`, a one-off job that is "exited" afterwards
 - **Single scripts without a project** in `examples/single/` (via "Run script" or `tsbox run`):
   `hello.ts`, `counter.ts` (kv), `clock.ts` (runs forever), `crashy.ts` (crashes, start with `on-failure:3`)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
