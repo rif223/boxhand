@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -88,5 +89,41 @@ func TestStartDaemonPermanent(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &list)
 	if len(list) == 0 || list[0].Daemon == nil || len(list[0].Daemon.Drivers) == 0 {
 		t.Errorf("drivers missing in the environment list: %s", w.Body)
+	}
+}
+
+// The runtime of a box (tsbox 0.10) reaches the CLI as --runtime; without one the daemon's default applies.
+func TestRunRuntime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a shell script as CLI")
+	}
+	bin := filepath.Join(t.TempDir(), "tsbox")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(t.TempDir(), "a.ts")
+	if err := os.WriteFile(entry, []byte("console.log(1)"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := testServer(t, true)
+	st, err := envs.Open(t.TempDir(), bin, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Envs = st
+	admin := session(t, s, "root", auth.RoleAdmin)
+	run := func(body string) *httptest.ResponseRecorder {
+		return mutate(s.Handler(), "POST", "/api/run?env=local", admin, body)
+	}
+	for _, c := range []struct {
+		runtime string
+		code    int
+		want    bool
+	}{{"", http.StatusOK, false}, {"quickjs", http.StatusOK, true}, {"--rm", http.StatusBadRequest, false}, {"V8 x", http.StatusBadRequest, false}} {
+		b, _ := json.Marshal(map[string]string{"entry": entry, "driver": "gvisor", "runtime": c.runtime})
+		w := run(string(b))
+		if w.Code != c.code || strings.Contains(w.Body.String(), "--runtime "+c.runtime+" ") != c.want {
+			t.Errorf("runtime %q: %d %s", c.runtime, w.Code, w.Body)
+		}
 	}
 }

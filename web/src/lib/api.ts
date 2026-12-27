@@ -66,6 +66,8 @@ export interface Box {
 	endpoints?: string[];
 	name: string;
 	driver: string;
+	/** JavaScript runtime of the running box (tsbox 0.10+) */
+	runtime?: string;
 	isolated: boolean;
 	state: BoxState;
 	error?: string;
@@ -144,10 +146,21 @@ export interface DaemonInfo {
 	idle?: string;
 	/** drivers of the daemon's platform and whether boxes can use them; every box names its own */
 	drivers?: DriverInfo[];
+	/** JavaScript runtimes of the image and which ones boxes may choose (tsbox 0.10+) */
+	runtimes?: RuntimeInfo[];
 	stateDir: string;
 	socket: string;
 	running: number;
 	boxes: number;
+}
+
+export interface RuntimeInfo {
+	name: string;
+	installed: boolean;
+	allowed: boolean;
+	default?: boolean;
+	/** web platform features it does not provide */
+	missing?: string[];
 }
 
 export interface DriverInfo {
@@ -288,6 +301,8 @@ export interface RunRequest {
 	params?: string;
 	timeout?: string;
 	driver?: string;
+	/** JavaScript runtime; missing = default of the daemon */
+	runtime?: string;
 	rm?: boolean;
 	/** turns the health check on (empty fields = defaults) */
 	health?: HealthConfig;

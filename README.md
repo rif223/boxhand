@@ -20,7 +20,8 @@ settings.
 
 ## Environments
 
-Every box picks its own driver (`driver` per box in `tsbox.json` or when running a script). A tsbox daemon on Linux
+Every box picks its own driver (`driver` per box in `tsbox.json` or when running a script) and, if the daemon allows a
+choice (tsbox 0.10+), its JavaScript runtime (`runtime`: `v8`, `quickjs` or `deno`). A tsbox daemon on Linux
 can thus run `gvisor`, `firecracker` and `dev` at the same time; the system daemon (tsbox 0.8+) refuses `dev`. An environment is a daemon Boxhand talks to; add
 several under **Settings → Environments**:
 

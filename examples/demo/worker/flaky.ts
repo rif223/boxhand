@@ -7,5 +7,5 @@ const t = setInterval(() => buf.push(new Array(50_000).fill(Math.random())), 200
 setTimeout(() => {
   clearInterval(t);
   log.error("simulated crash");
-  Deno.exit(1);
+  throw new Error("simulated crash"); // ends the script, with every runtime
 }, 8000);

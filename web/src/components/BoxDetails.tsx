@@ -314,6 +314,7 @@ const BoxDetails = forwardRef<
 									<KV k={t('box.oomKills')} v={<Text span c={st?.stats.oomKills ? toneVar('bad') : undefined}>{st?.stats.oomKills ?? 0}</Text>} />
 									<KV k={t('box.restartPolicy')} v={<Text span ff="monospace" size="xs">{`${spec?.restart?.mode ?? '–'}${spec?.restart?.maxFailures ? `:${spec.restart.maxFailures}` : ''}`}</Text>} />
 									<KV k={t('run.driver')} v={<DriverLabel driver={box.driver} isolated={box.isolated} />} />
+									{box.runtime && <KV k={t('run.runtime')} v={<Text span ff="monospace" size="xs">{box.runtime}</Text>} />}
 									<KV k={t('box.profile')} v={<Text span ff="monospace" size="xs">{box.profile || 'default'}</Text>} />
 									<KV k={t('box.created')} v={<Text span size="xs">{dateTime(box.created)}</Text>} />
 								</Table.Tbody>
